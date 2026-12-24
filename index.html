@@ -49,7 +49,7 @@ button.gold{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-col
     <div class="goldbar"><div id="gfill"></div><div id="gtxt"></div></div>
     <div class="stat">Gold<b id="gd">0</b></div>
   </div>
-  <div id="chainrow"><div id="cpips"><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="ctxt"></div><div id="fever" class="badge" hidden></div><div id="moon" class="badge moon" hidden></div><div id="cbar"></div></div>
+  <div id="chainrow"><div id="cpips"><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="ctxt"></div><div id="fever" class="badge" hidden></div><div id="moon" class="badge moon" hidden></div><div id="treas" class="badge" hidden title="Every coin collected this level adds 2% to all points (up to +50%)"></div><div id="cbar"></div></div>
 </header>
 
 <style>
@@ -115,6 +115,15 @@ canvas{touch-action:none;display:block}
 .wallet{display:inline-block;color:#ffe08a;font-weight:bold;border:1px solid #8a7a45;border-radius:10px;padding:3px 12px;margin:4px 0}
 .intro{background:#0b1214;border:1px solid #5b6a62;border-radius:12px;padding:10px 12px;text-align:left;font-size:14px;color:#d8dfd2;margin:10px 0;display:flex;gap:10px;align-items:center}
 .intro img{width:42px;height:42px;flex:0 0 auto}
+.pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 8px}
+.pk{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;font-size:14px;text-align:left}
+.pk img{width:34px;height:34px}
+.pk span{display:flex;flex-direction:column;line-height:1.1}
+.pk small{font-size:11px;color:var(--gold);letter-spacing:1px}
+.pk.on{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-color:#ffe9a8}
+.pk.on small{color:#5a3a00}
+.pk.dead{opacity:.55}
+.pk.buy{border-style:dashed}
 .goals{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
 .shoprow{display:flex;gap:10px;align-items:center;text-align:left;background:#0b1214;border:1px solid #3d4a44;border-radius:12px;padding:8px;margin:6px 0}
 .shoprow.eq{border-color:#c8a64a}
@@ -547,6 +556,7 @@ const TOTEMS=[
  {id:'jaguar',name:'Jaguar',color:2,at:3,fx:['Creates a line blaster','Creates a bomb','Creates 2 bombs'],best:'score goals and chains: blasters and bombs clear big areas'},
  {id:'moon',name:'Moon',color:3,at:7,fx:['1.5x points for 5 sec','1.5x points for 8 sec','2x points for 8 sec'],best:'big score goals: stack it with combos'},
  {id:'eagle',name:'Eagle',color:4,at:5,fx:['Clears half a row','Clears a whole row','Clears a row and a column'],best:'chains and ice: sweeps a whole line'},
+ {id:'monkey',name:'Monkey',color:4,at:6,fx:['Drops coins on 2 gems','Drops coins on 4 gems','Drops coins on 6 gems'],best:'earning coins and score: every coin you collect in a level also raises your Treasure bonus'},
  {id:'skull',name:'Skull',color:5,at:4,fx:['Turns 3 gems one colour','Turns 5 gems one colour','Turns 7 gems one colour'],best:'collect-a-colour goals and long streaks: makes more of the board\'s commonest colour'}
 ];
 const PRICE={unlock:40,up:[0,90,180],slot:[0,120,250],hammer:20,glass:25};
@@ -555,6 +565,7 @@ const cleared=()=>Object.keys(prog.stars).length;
 const MAXITEM=5;
 
 let G=null,L=null,levelIdx=0,timeLeft=0,started=false,playing=false,over=false,armed=null;
+const treasure=()=>Math.min(0.5,levelCoins*0.02);
 let chainColor=-1,chainN=0,chainT=0,fever=0,moonT=0,moonM=1,levelCoins=0,tot=[];
 const CHAIN_WIN=7;
 let cs=60,pad=12,dpr=1,W=0;
@@ -603,6 +614,7 @@ const sfx={
   t_jaguar:()=>{glide(140,60,0.5,'sawtooth',0.09);glide(220,90,0.45,'square',0.03);},
   t_moon:()=>{[659,880,1319].forEach((f,i)=>tone(f,0.9,'sine',0.05,i*0.12));},
   t_eagle:()=>{glide(1500,800,0.35,'sawtooth',0.04);glide(1300,700,0.3,'triangle',0.04);},
+  t_monkey:()=>{[1760,2093,2637,2093,2637].forEach((f,i)=>tone(f,0.09,'square',0.03,i*0.06));glide(500,900,0.25,'triangle',0.05);},
   t_skull:()=>{glide(260,130,0.7,'triangle',0.08);glide(268,134,0.7,'triangle',0.06);},
   win:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,0.3,'triangle',0.09,i*0.12));},
   lose:()=>{[330,262,196].forEach((f,i)=>tone(f,0.35,'sawtooth',0.06,i*0.15));}
@@ -751,7 +763,7 @@ function buildSide(){
     const d=document.createElement('div');
     if(T){
       d.className='totem';d.title=T.def.name+': '+T.def.fx[T.tier-1];
-      d.innerHTML='<img alt="" src="'+makeIcon(T.def.color)+'"><div class="ti"><div class="tn">'+T.def.name+'<span>'+'&#9733;'.repeat(T.tier)+'</span></div><div class="tb"><i style="background:'+COL[T.def.color].b+'"></i></div></div>';
+      d.innerHTML='<img alt="" src="'+tIcon(T.def)+'"><div class="ti"><div class="tn">'+T.def.name+'<span>'+'&#9733;'.repeat(T.tier)+'</span></div><div class="tb"><i style="background:'+COL[T.def.color].b+'"></i></div></div>';
       T.el=d;T.bar=d.querySelector('.tb i');
     }else{d.className='totem empty';d.textContent='Empty slot';}
     $('totems').appendChild(d);
@@ -787,6 +799,7 @@ function hud(){
   setText('ctxt',n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.name+' fires!':'')):'Match one colour repeatedly to chain');
   $('cbar').style.width=n?Math.max(0,(1-chainT/CHAIN_WIN))*100+'%':'0';
   const fe=$('fever');if(fever>0){fe.hidden=false;setText('fever','2x '+Math.ceil(fever)+'s');}else fe.hidden=true;
+  const tr=$('treas');if(levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
   const mo=$('moon');if(moonT>0){mo.hidden=false;setText('moon','Moon '+moonM+'x '+Math.ceil(moonT)+'s');}else mo.hidden=true;
   needStatus(G,L).forEach((nd,i)=>{const el=$('ob'+i);if(!el)return;el.classList.toggle('done',nd.done);const sp=el.lastChild;const v=nd.done?'Done':nd.text;if(sp.textContent!==v)sp.textContent=v;});
   setText('coinN',String(prog.coins+levelCoins));
@@ -831,12 +844,13 @@ function giveReward(n,color){
 }
 
 let tfx=[];
+const tIcon=t=>t.id==='monkey'?makeIcon(t.color,{coin:true}):makeIcon(t.color);
 const TIMG={};
-function totemImg(color){if(!TIMG[color]){const im=new Image();im.src=makeIcon(color);TIMG[color]=im;}return TIMG[color];}
+function totemImg(def){if(!TIMG[def.id]){const im=new Image();im.src=tIcon(def);TIMG[def.id]=im;}return TIMG[def.id];}
 function fireTotem(T){
   const tier=T.tier,d=T.def;T.flash=0.8;
   tfx.push({k:'tint',color:d.color,t:0,dur:0.5});
-  tfx.push({k:'banner',color:d.color,name:d.name,t:0,dur:1.15});
+  tfx.push({k:'banner',color:d.color,def:d,name:d.name,t:0,dur:1.15});
   const el=T.el;if(el){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');}
   (sfx['t_'+d.id]||sfx.totem)();
   switch(d.id){
@@ -878,6 +892,10 @@ function fireTotem(T){
       }
       blastCells(G,ks);shake=Math.max(shake,9);break;
     }
+    case 'monkey':{
+      pickTiles([2,4,6][tier-1],t=>t.t>=0&&!t.coin&&!t.ice).forEach((t,i)=>{tfx.push({k:'coindrop',tile:t,t:-i*0.08,dur:0.55});});
+      break;
+    }
     case 'skull':{
       const cnt=new Array(NT).fill(0);
       for(const row of G.grid)for(const t of row)if(t&&t.t>=0&&!t.clr)cnt[t.t]++;
@@ -904,6 +922,7 @@ function moonImg(){
 function updateTfx(dt){
   for(const f of tfx){
     f.t+=dt;
+    if(f.k==='coindrop'&&f.t>=f.dur*0.85&&!f.done){f.done=true;const t=f.tile;if(!t.clr){t.coin=true;t.born=true;burst(t.x,t.y,-1,10,'#ffe08a');sfx.coin();}}
     if(f.k==='eagle'&&f.t>0&&f.t<f.dur){
       const p=f.from+(f.to-f.from)*(f.t/f.dur);
       const x=f.v?f.line:p,y=f.v?p:f.line;
@@ -919,6 +938,12 @@ function drawTfx(time){
     const k=f.t/f.dur;
     ctx.save();
     switch(f.k){
+      case 'coindrop':{
+        const t=f.tile,e=Math.min(1,k/0.85),tx=X(t.x)+cs*0.26,ty=Y(t.y)+cs*0.26;
+        const y=-cs+(ty+cs)*e*e,sq=Math.abs(Math.cos(time*14+t.x));
+        ctx.translate(tx,y);ctx.scale(Math.max(0.15,sq),1);ctx.shadowColor='#ffd34d';ctx.shadowBlur=14;drawCoin(0,0,cs*0.2);
+        break;
+      }
       case 'tint':
         ctx.globalAlpha=0.32*(1-k);ctx.fillStyle=COL[f.color].b;rr(0,0,bw,bw,pad*1.2);ctx.fill();break;
       case 'bolt':{
@@ -1005,7 +1030,7 @@ function drawTfx(time){
         ctx.restore();
         const gl=ctx.createRadialGradient(0,0,0,0,0,cs*1.4*sc);gl.addColorStop(0,C.l+'cc');gl.addColorStop(1,C.b+'00');
         ctx.fillStyle=gl;ctx.beginPath();ctx.arc(0,0,cs*1.4*sc,0,6.283);ctx.fill();
-        const im=totemImg(f.color),s2=cs*1.6*sc;
+        const im=totemImg(f.def),s2=cs*1.6*sc;
         if(im.complete)ctx.drawImage(im,-s2/2,-s2/2,s2,s2);
         ctx.font='bold '+(cs*0.6)+'px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.lineWidth=5;ctx.strokeStyle='#000c';ctx.strokeText(f.name+'!',0,cs*1.25*Math.max(0.6,sc));
@@ -1037,7 +1062,7 @@ function recommend(Lv){
   if(n.chain)add('jaguar','its bombs break chains in a wide area');
   if(n.ice)add('eagle','it cracks a whole row of ice at once');
   if(n.color){const t=TOTEMS.find(x=>x.color===n.color[0]);add(t.id,'you\'ll be matching '+CNAME[n.color[0]]+' for the goal anyway, so it fires constantly');}
-  if(!n.ice&&!n.chain&&!n.stone&&!n.color){add('moon','it multiplies your score');add('jaguar','blasters and bombs pile up points');}
+  if(!n.ice&&!n.chain&&!n.stone&&!n.color){add('moon','it multiplies your score');add('monkey','its coins raise your Treasure score bonus');add('jaguar','blasters and bombs pile up points');}
   add('rain','extra time helps on any level');
   return out.filter(o=>{const t=TOTEMS.find(x=>x.id===o.id);return cleared()>=t.at&&t.color<nc;}).slice(0,3);
 }
@@ -1046,8 +1071,8 @@ function totemAdvice(Lv){
   const rec=recommend(Lv);
   if(rec.length){
     h+='<h2>Suggested totems</h2>';
-    h+=rec.map(o=>{const t=TOTEMS.find(x=>x.id===o.id);const st=prog.equip.includes(t.id)?'equipped':prog.owned[t.id]?'owned - equip it in the Shop':'available in the Shop';
-      return '<div class="intro"><img alt="" src="'+makeIcon(t.color)+'"><div><b>'+t.name+'</b> ('+st+'): '+o.why+'.</div></div>';}).join('');
+    h+=rec.map(o=>{const t=TOTEMS.find(x=>x.id===o.id);const st=prog.equip.includes(t.id)?'equipped':prog.owned[t.id]?'owned - tap it below to equip':'buy it below';
+      return '<div class="intro"><img alt="" src="'+tIcon(t)+'"><div><b>'+t.name+'</b> ('+st+'): '+o.why+'.</div></div>';}).join('');
   }
   const dead=prog.equip.map(id=>TOTEMS.find(t=>t.id===id)).filter(t=>t.color>=nc);
   if(dead.length)h+='<p style="color:#ffb3a8">'+dead.map(t=>t.name).join(' and ')+' can\'t fire here: this level has no '+dead.map(t=>CNAME[t.color]).join(' or ')+' gems.</p>';
@@ -1062,14 +1087,33 @@ function showStart(i){
     h+='<div class="intro">'+ic+'<div>'+Lv.intro+'</div></div>';
   }
   h+=totemAdvice(Lv);
-  h+='<h2>Your totems</h2>';
-  const eq=prog.equip.map(id=>TOTEMS.find(t=>t.id===id));
-  h+=eq.length?'<div class="goals">'+eq.map(t=>'<div class="chip"><img alt="" src="'+makeIcon(t.color)+'"><span>'+t.name+' '+'&#9733;'.repeat(prog.owned[t.id])+'</span></div>').join('')+'</div>':
-    '<p>No totems equipped. '+(prog.coins>=PRICE.unlock?'You have enough coins to buy one in the Shop!':'Collect coins to buy one in the Shop.')+'</p>';
+  h+='<h2>Your totems ('+prog.equip.length+' / '+prog.slots+' equipped)</h2>';
+  const owned=TOTEMS.filter(t=>prog.owned[t.id]);
+  const buyable=TOTEMS.filter(t=>!prog.owned[t.id]&&cleared()>=t.at);
+  if(owned.length||buyable.length){
+    h+='<p style="font-size:13px;margin:0 0 6px">Tap a totem to equip or remove it.</p><div class="pick">';
+    h+=owned.map(t=>{const on=prog.equip.includes(t.id),dead=t.color>=(Lv.colors||NT);
+      return '<button class="pk'+(on?' on':'')+(dead?' dead':'')+'" data-tq="'+t.id+'"><img alt="" src="'+tIcon(t)+'"><span>'+t.name+'<small>'+'&#9733;'.repeat(prog.owned[t.id])+'</small></span></button>';}).join('');
+    h+=buyable.map(t=>'<button class="pk buy" data-tb="'+t.id+'"'+(prog.coins<PRICE.unlock?' disabled':'')+'><img alt="" src="'+tIcon(t)+'"><span>'+t.name+'<small>Buy '+PRICE.unlock+'</small></span></button>').join('');
+    h+='</div>';
+  }else h+='<p>Collect coins to buy totems in the Shop.</p>';
   h+='<div class="wallet">Coins: '+prog.coins+'</div>';
   h+='<div class="btns"><button class="gold" id="bGo">Start</button><button id="bShop">Shop</button><button id="bLv">Levels</button></div>';
   showPanel(h);
   $('bGo').onclick=()=>{ac();beginLevel(i);};
+  const st0=()=>{const sc=$('panel').scrollTop;showStart(i);$('panel').scrollTop=sc;};
+  $('panel').querySelectorAll('[data-tq]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.tq;
+    if(prog.equip.includes(id))prog.equip=prog.equip.filter(x=>x!==id);
+    else if(prog.equip.length<prog.slots)prog.equip.push(id);
+    else{toast('All '+prog.slots+' slots full - tap one to remove it');return;}
+    saveProg();sfx.swap();st0();
+  });
+  $('panel').querySelectorAll('[data-tb]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.tb;if(prog.coins<PRICE.unlock)return;
+    prog.coins-=PRICE.unlock;prog.owned[id]=1;if(prog.equip.length<prog.slots)prog.equip.push(id);
+    saveProg();sfx.coin();st0();
+  });
   $('bShop').onclick=()=>showShop(()=>showStart(i));
   $('bLv').onclick=showMenu;
 }
@@ -1092,7 +1136,7 @@ function showShop(back){
       else btns+='<button disabled>Max</button>';
       btns+='<button data-a="eq" data-id="'+t.id+'"'+(eq?' class="gold"':'')+'>'+(eq?'Equipped':'Equip')+'</button>';
     }
-    h+='<div class="shoprow'+(eq?' eq':'')+'"><img alt="" src="'+makeIcon(t.color)+'"><div class="si">'+info+'</div><div class="sb">'+btns+'</div></div>';
+    h+='<div class="shoprow'+(eq?' eq':'')+'"><img alt="" src="'+tIcon(t)+'"><div class="si">'+info+'</div><div class="sb">'+btns+'</div></div>';
   });
   h+='<h2>Upgrades</h2>';
   if(p.slots<3)h+='<div class="shoprow"><div class="si"><b>Totem slot '+(p.slots+1)+'</b><br>Equip one more totem at a time</div><div class="sb">'+(cleared()<GATE.slot[p.slots]?'<button disabled>After level '+GATE.slot[p.slots]+'</button>':'<button data-a="slot"'+(p.coins<PRICE.slot[p.slots]?' disabled':'')+'>Buy '+PRICE.slot[p.slots]+'</button>')+'</div></div>';
@@ -1266,7 +1310,7 @@ let last=0;
 function update(dt){
   idle+=dt;shake=Math.max(0,shake-dt*40);
   if(G&&(playing||over)&&L){
-    G.mult=(fever>0?2:1)*(moonT>0?moonM:1);
+    G.mult=(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure());
     if(playing||over)worldStep(G,dt,Math.random);
     const evs=G.events.splice(0);
     for(const ev of evs)handleEvent(ev);
