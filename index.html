@@ -49,7 +49,7 @@ button.gold{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-col
     <div class="goldbar"><div id="gfill"></div><div id="gtxt"></div></div>
     <div class="stat">Gold<b id="gd">0</b></div>
   </div>
-  <div id="chainrow"><div id="cpips"><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="ctxt"></div><div id="fever" class="badge" hidden></div><div id="moon" class="badge moon" hidden></div><div id="treas" class="badge" hidden title="Every coin collected this level adds 2% to all points (up to +50%)"></div><div id="cbar"></div></div>
+  <div id="chainrow"><div id="cpips"><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="ctxt"></div><div id="fever" class="badge" hidden></div><div id="moon" class="badge moon" hidden></div><div id="treas" class="badge" hidden title="Treasure: every coin collected this level adds 2% to all points, up to +50%"></div><div id="cbar"></div></div>
 </header>
 
 <style>
@@ -543,7 +543,7 @@ const LEVELS=[
  {time:60,goal:2600,colors:5,p:["........","........","..####..","..####..","..####..","........","........","........"],
   intro:'Match 3 or more gems to reach the score goal before time runs out. Gems on golden tiles are worth extra. Tip: buy the Rain totem in the Shop, then match blue twice in a row to make it fire.'},
  {time:60,goal:3000,colors:5,p:["........","........","........","########","########","........","........","........"],
-  intro:'Some gems carry a gold coin. Clear them to collect it, then spend coins in the Shop on totems and power-ups.',introIcon:'coin'},
+  intro:'Some gems carry a gold coin. Every coin you collect boosts all your points for the rest of the level by 2% (the Treasure badge, up to +50%), and you keep the coins to spend in the Shop.',introIcon:'coin'},
  {time:65,goal:2400,colors:5,need:{ice:1},p:["........","........","........","...##...","...##...","........","........","........"],
   o:["........","........","..iiii..","..i..i..","..i..i..","..iiii..","........","........"],
   intro:'Frozen gems can\'t be swapped or matched. Make a match next to one, or blast it, to crack the ice. Break all the ice to win.',introIcon:'ice'},
@@ -621,8 +621,7 @@ const TOTEMS=[
  {id:'jaguar',name:'Jaguar',color:2,at:3,fx:['Creates a line blaster','Creates a bomb','Creates 2 bombs'],best:'score goals and chains: blasters and bombs clear big areas'},
  {id:'moon',name:'Moon',color:3,at:7,fx:['1.5x points for 5 sec','1.5x points for 8 sec','2x points for 8 sec'],best:'big score goals: stack it with combos'},
  {id:'eagle',name:'Eagle',color:4,at:5,fx:['Clears half a row','Clears a whole row','Clears a row and a column'],best:'chains and ice: sweeps a whole line'},
- {id:'monkey',name:'Monkey',color:4,at:6,fx:['Drops coins on 2 gems','Drops coins on 4 gems','Drops coins on 6 gems'],best:'earning coins and score: every coin you collect in a level also raises your Treasure bonus'},
- {id:'skull',name:'Skull',color:5,at:4,fx:['Turns 3 gems one colour','Turns 5 gems one colour','Turns 7 gems one colour'],best:'collect-a-colour goals and long streaks: makes more of the board\'s commonest colour'}
+ {id:'skull',name:'Skull',color:5,at:4,fx:['Turns 3 gems into gold-carrying gems of one colour','Turns 5 gems into gold-carrying gems','Turns 7 gems into gold-carrying gems'],best:'coins and your Treasure bonus: every gem it turns carries a coin and lines up for easy matches'}
 ];
 const PRICE={unlock:40,up:[0,90,180],slot:[0,120,250],hammer:20,glass:25};
 const GATE={up:[0,5,10],slot:[0,5,10]};
@@ -643,6 +642,8 @@ function loadProg(){
   p=p&&typeof p==='object'?p:{};
   p.stars=p.stars||{};if(typeof p.coins!=='number')p.coins=40;
   p.owned=p.owned||{};p.slots=p.slots||1;p.equip=(p.equip||[]).filter(id=>p.owned[id]).slice(0,p.slots);
+  if(p.owned&&p.owned.monkey){const tr=p.owned.monkey;p.coins+=40+(tr>=2?90:0)+(tr>=3?180:0);delete p.owned.monkey;p.refunded=1;}
+  p.equip=(p.equip||[]).filter(id=>id!=='monkey');
   p.items=p.items||{};p.items.hammer=p.items.hammer||0;p.items.glass=p.items.glass||0;
   return p;
 }
@@ -679,7 +680,6 @@ const sfx={
   t_jaguar:()=>{glide(140,60,0.5,'sawtooth',0.09);glide(220,90,0.45,'square',0.03);},
   t_moon:()=>{[659,880,1319].forEach((f,i)=>tone(f,0.9,'sine',0.05,i*0.12));},
   t_eagle:()=>{glide(1500,800,0.35,'sawtooth',0.04);glide(1300,700,0.3,'triangle',0.04);},
-  t_monkey:()=>{[1760,2093,2637,2093,2637].forEach((f,i)=>tone(f,0.09,'square',0.03,i*0.06));glide(500,900,0.25,'triangle',0.05);},
   t_skull:()=>{glide(260,130,0.7,'triangle',0.08);glide(268,134,0.7,'triangle',0.06);},
   win:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,0.3,'triangle',0.09,i*0.12));},
   lose:()=>{[330,262,196].forEach((f,i)=>tone(f,0.35,'sawtooth',0.06,i*0.15));}
@@ -904,7 +904,7 @@ function hud(){
   setText('ctxt',n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.name+' fires!':'')):'Match one colour repeatedly to chain');
   $('cbar').style.width=n?Math.max(0,(1-chainT/CHAIN_WIN))*100+'%':'0';
   const fe=$('fever');if(fever>0){fe.hidden=false;setText('fever','2x '+Math.ceil(fever)+'s');}else fe.hidden=true;
-  const tr=$('treas');if(levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
+  const tr=$('treas');if(started||levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
   const mo=$('moon');if(moonT>0){mo.hidden=false;setText('moon','Moon '+moonM+'x '+Math.ceil(moonT)+'s');}else mo.hidden=true;
   needStatus(G,L).forEach((nd,i)=>{const el=$('ob'+i);if(!el)return;el.classList.toggle('done',nd.done);const sp=el.lastChild;const v=nd.done?'Done':nd.text;if(sp.textContent!==v)sp.textContent=v;});
   setText('coinN',String(prog.coins+levelCoins));
@@ -949,7 +949,7 @@ function giveReward(n,color){
 }
 
 let tfx=[];
-const tIcon=t=>t.id==='monkey'?makeIcon(t.color,{coin:true}):makeIcon(t.color);
+const tIcon=t=>t.id==='skull'?makeIcon(t.color,{coin:true}):makeIcon(t.color);
 const TIMG={};
 function totemImg(def){if(!TIMG[def.id]){const im=new Image();im.src=tIcon(def);TIMG[def.id]=im;}return TIMG[def.id];}
 function fireTotem(T){
@@ -997,16 +997,12 @@ function fireTotem(T){
       }
       blastCells(G,ks);shake=Math.max(shake,9);break;
     }
-    case 'monkey':{
-      pickTiles([2,4,6][tier-1],t=>t.t>=0&&!t.coin&&!t.ice).forEach((t,i)=>{tfx.push({k:'coindrop',tile:t,t:-i*0.08,dur:0.55});});
-      break;
-    }
     case 'skull':{
       const cnt=new Array(NT).fill(0);
       for(const row of G.grid)for(const t of row)if(t&&t.t>=0&&!t.clr)cnt[t.t]++;
       const col=cnt.indexOf(Math.max(...cnt));
-      pickTiles([3,5,7][tier-1],t=>t.t>=0&&t.t!==col&&!t.sp&&!t.ice&&isStable(t)).forEach((t,i)=>{
-        t.t=col;t.born=true;burst(t.x,t.y,col,8);
+      pickTiles([3,5,7][tier-1],t=>t.t>=0&&t.t!==col&&!t.sp&&!t.ice&&!t.vine&&isStable(t)).forEach((t,i)=>{
+        t.t=col;t.born=true;t.coin=true;burst(t.x,t.y,col,8);burst(t.x,t.y,-1,6,'#ffe08a');
         tfx.push({k:'ghost',x:t.x,y:t.y,t:-i*0.07,dur:0.9});
       });
       break;
@@ -1180,7 +1176,7 @@ function recommend(Lv){
   if(n.chain)add('jaguar','its bombs break chains in a wide area');
   if(n.ice)add('eagle','it cracks a whole row of ice at once');
   if(n.color){const t=TOTEMS.find(x=>x.color===n.color[0]);add(t.id,'you\'ll be matching '+CNAME[n.color[0]]+' for the goal anyway, so it fires constantly');}
-  if(!n.ice&&!n.chain&&!n.stone&&!n.color){add('moon','it multiplies your score');add('monkey','its coins raise your Treasure score bonus');add('jaguar','blasters and bombs pile up points');}
+  if(!n.ice&&!n.chain&&!n.stone&&!n.color){add('moon','it multiplies your score');add('skull','its coin gems raise your Treasure score bonus');add('jaguar','blasters and bombs pile up points');}
   add('rain','extra time helps on any level');
   return out.filter(o=>{const t=TOTEMS.find(x=>x.id===o.id);return cleared()>=t.at&&t.color<nc;}).slice(0,3);
 }
@@ -1569,7 +1565,8 @@ function frame(ts){
   const dt=Math.min(0.05,Math.max(0,(ts-last)/1000));last=ts;
   update(dt);draw(ts/1000);requestAnimationFrame(frame);
 }
-resize();showMenu();requestAnimationFrame(ts=>{last=ts;frame(ts);});
+resize();showMenu();
+if(prog.refunded){setTimeout(()=>toast('Monkey totem retired - coins refunded'),400);delete prog.refunded;saveProg();}requestAnimationFrame(ts=>{last=ts;frame(ts);});
 </script>
 </body>
 </html>
