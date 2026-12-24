@@ -76,6 +76,8 @@ button.gold{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-col
 @keyframes tpop{0%{transform:scale(1)}30%{transform:scale(1.18)}100%{transform:scale(1)}}
 .stat b{transition:color .3s}
 .stat.boost b{animation:tboost .9s ease-out}
+.stat.hurt b{animation:thurt .9s ease-out}
+@keyframes thurt{0%{transform:scale(1)}25%{transform:scale(1.45);color:#ff4a3a}100%{transform:scale(1)}}
 @keyframes tboost{0%{transform:scale(1);color:#fff}25%{transform:scale(1.45);color:#7fe3ff}100%{transform:scale(1)}}
 .totem.empty{opacity:.45;justify-content:center;font-size:12px;color:#8fa098;padding:3px 10px}
 #powers{display:flex;gap:6px}
@@ -109,6 +111,9 @@ canvas{touch-action:none;display:block}
 .stars{font-size:34px;color:var(--gold);letter-spacing:6px;margin:6px 0}
 .stars span.off{color:#3a4440}
 #levels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.wh{grid-column:1/-1;text-align:left;color:#cdbb7a;font-size:14px;letter-spacing:.1em;text-transform:uppercase;margin-top:6px;display:flex;align-items:center;gap:8px}
+.idolct{display:inline-flex;align-items:center;gap:3px;color:#ffe08a;text-transform:none;letter-spacing:0}
+.idolct img{width:22px;height:22px}
 #levels button{padding:8px 0;font-size:19px;display:flex;flex-direction:column;align-items:center;line-height:1.1}
 #levels button small{font-size:11px;color:var(--gold);letter-spacing:2px;min-height:13px}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
@@ -141,14 +146,14 @@ canvas{touch-action:none;display:block}
 
 <script>
 /*ENGINE_START*/
-const N=8, NT=6, POP_T=0.2, GRAV=70, COMBO_WIN=0.9, STONE=-3;
+const N=8, NT=6, POP_T=0.2, GRAV=70, COMBO_WIN=0.9, STONE=-3, IDOL=-4;
 const key=(r,c)=>r*N+c;
-function mk(t,sp){return {t:t,sp:sp||null,x:0,y:0,r:0,c:0,tr:0,tc:0,fall:false,vy:0,clr:false,ct:0,lock:false,sw:false,ice:0,chain:false,coin:false};}
+function mk(t,sp){return {t:t,sp:sp||null,x:0,y:0,r:0,c:0,tr:0,tc:0,fall:false,vy:0,clr:false,ct:0,lock:false,sw:false,ice:0,chain:false,coin:false,vine:false,fuse:0};}
 let NC=NT;
 function randType(rng){return Math.floor(rng()*NC);}
-const movable=t=>!!t&&!t.ice&&!t.chain&&t.t!==STONE;
+const movable=t=>!!t&&!t.ice&&!t.chain&&!t.vine&&t.t!==STONE&&t.t!==IDOL;
 function isStable(t){return !!t&&!t.clr&&!t.lock&&!t.fall&&Math.abs(t.x-t.tc)<0.02&&Math.abs(t.y-t.tr)<0.02;}
-function val(grid,r,c,so){const t=grid[r][c];return(t&&t.t>=0&&!t.clr&&!t.ice&&(!so||isStable(t)))?t.t:-1;}
+function val(grid,r,c,so){const t=grid[r][c];return(t&&t.t>=0&&!t.clr&&!t.ice&&!t.vine&&(!so||isStable(t)))?t.t:-1;}
 
 function findRuns(grid,so){
   const runs=[];
@@ -262,18 +267,21 @@ function sunSwapSet(G,ta,tb){
 /* clears cells; ice and chains absorb a hit, boulders and ice crack from neighbouring clears */
 function markClear(G,cleared,spawns){
   const g=G.grid,removed=[],cracked=[],byColor=new Array(NT).fill(0),hit=new Set();
-  let goldCleared=0,coins=0;
+  let goldCleared=0,coins=0,defused=0;
   const clearGold=(r,c)=>{if(G.gold[r][c]){G.gold[r][c]=false;G.goldLeft--;goldCleared++;}};
   const remove=t=>{
     t.clr=true;t.ct=0;t.sw=false;removed.push({tile:t,r:t.r,c:t.c});
     clearGold(t.r,t.c);
     if(t.coin)coins++;
+    if(t.fuse>0){defused++;t.fuse=0;}
     if(t.t>=0){byColor[t.t]++;G.collected[t.t]++;}
   };
   for(const s of spawns)clearGold((s.key/N)|0,s.key%N);
   for(const k of cleared){
     const t=g[(k/N)|0][k%N];if(!t||t.clr||hit.has(t))continue;hit.add(t);
+    if(t.t===IDOL)continue;
     if(t.ice>0){t.ice--;cracked.push(t);continue;}
+    if(t.vine){t.vine=false;cracked.push(t);continue;}
     if(t.chain){t.chain=false;cracked.push(t);continue;}
     remove(t);
   }
@@ -283,15 +291,15 @@ function markClear(G,cleared,spawns){
     for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const r2=rm.r+dr,c2=rm.c+dc;if(r2<0||c2<0||r2>=N||c2>=N)continue;
       const nt=g[r2][c2];
-      if(nt&&!nt.clr&&!hit.has(nt)&&(nt.ice>0||nt.t===STONE)){hit.add(nt);adj.push(nt);}
+      if(nt&&!nt.clr&&!hit.has(nt)&&(nt.ice>0||nt.vine||nt.t===STONE)){hit.add(nt);adj.push(nt);}
     }
   }
-  for(const t of adj){if(t.ice>0){t.ice--;cracked.push(t);}else remove(t);}
+  for(const t of adj){if(t.ice>0){t.ice--;cracked.push(t);}else if(t.vine){t.vine=false;cracked.push(t);}else remove(t);}
   for(const s of spawns){
     const tile=g[(s.key/N)|0][s.key%N];
     tile.sp=s.sp;if(s.sp==='S')tile.t=-1;tile.born=true;
   }
-  return {removed,goldCleared,coins,cracked,byColor};
+  return {removed,goldCleared,coins,cracked,byColor,defused};
 }
 
 function scoreClear(G,res,spawns,fx,chainColors){
@@ -300,7 +308,7 @@ function scoreClear(G,res,spawns,fx,chainColors){
   const mc=Math.min(G.combo,9);
   const points=Math.round(((res.removed.length*10+spawns.length*40+res.cracked.length*20)*(1+0.5*(mc-1))+res.goldCleared*30)*(G.mult||1));
   G.score+=points;
-  G.events.push({type:'clear',removed:res.removed,cracked:res.cracked,spawns,combo:G.combo,points,goldCleared:res.goldCleared,coins:res.coins,byColor:res.byColor,fx,chain:chainColors});
+  G.events.push({type:'clear',removed:res.removed,cracked:res.cracked,spawns,combo:G.combo,points,goldCleared:res.goldCleared,coins:res.coins,defused:res.defused,byColor:res.byColor,fx,chain:chainColors});
 }
 
 function processMatches(G){
@@ -399,6 +407,7 @@ function worldStep(G,dt,rng){
     if(t.sq)t.sq=Math.max(0,t.sq-dt*1.2);
     if(t.born)t.born=Math.max(0,(t.born===true?1:t.born)-dt*2.5)||false;
     if(t.clr){t.ct+=dt;if(t.ct>=POP_T)done.push(t);}
+    else if(t.fuse>0){t.fuse-=dt;if(t.fuse<=0){t.fuse=0;t.clr=true;t.ct=0;t.boom=true;G.events.push({type:'fuse',x:t.x,y:t.y});}}
   }
   for(const t of done)if(G.grid[t.r][t.c]===t)G.grid[t.r][t.c]=null;
   for(let i=G.swaps.length-1;i>=0;i--){
@@ -413,6 +422,32 @@ function worldStep(G,dt,rng){
   }
   fillColumns(G,rng);
   processMatches(G);
+  hazards(G,dt,rng);
+  for(let c=0;c<N;c++){const t=g[N-1][c];if(t&&t.t===IDOL&&!t.clr&&isStable(t)){t.clr=true;t.ct=0;G.idolsGot++;G.events.push({type:'idol',x:t.x,y:t.y});}}
+}
+function hazards(G,dt,rng){
+  const g=G.grid;
+  if(G.vineRate){
+    G.vineT+=dt;
+    if(G.vineT>=G.vineRate){
+      G.vineT=0;const vs=[];
+      for(const row of g)for(const t of row)if(t&&t.vine&&!t.clr)vs.push(t);
+      for(let i=vs.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[vs[i],vs[j]]=[vs[j],vs[i]];}
+      outer:for(const v of vs){
+        const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([dr,dc])=>{const r=v.r+dr,c=v.c+dc;return r>=0&&c>=0&&r<N&&c<N?g[r][c]:null;})
+          .filter(t=>t&&!t.clr&&!t.vine&&t.t>=0&&!t.lock&&isStable(t));
+        if(nb.length){const t=nb[Math.floor(rng()*nb.length)];t.vine=true;G.events.push({type:'vine',x:t.x,y:t.y});break outer;}
+      }
+    }
+  }
+  if(G.fuseRate){
+    G.fuseT+=dt;
+    if(G.fuseT>=G.fuseRate){
+      G.fuseT=0;const c=[];
+      for(const row of g)for(const t of row)if(t&&!t.clr&&t.t>=0&&!t.ice&&!t.vine&&!t.fuse&&isStable(t))c.push(t);
+      if(c.length){const t=c[Math.floor(rng()*c.length)];t.fuse=G.fuseLen;G.events.push({type:'fusenew',x:t.x,y:t.y});}
+    }
+  }
 }
 
 function quiet(G){
@@ -453,6 +488,7 @@ function makeBoard(L,rng){
         const ch=L.o?L.o[r][c]:'.';
         let tile;
         if(ch==='s')tile=mk(STONE);
+        else if(ch==='D')tile=mk(IDOL);
         else{
           let t;
           do{t=randType(rng);}
@@ -460,6 +496,7 @@ function makeBoard(L,rng){
           tile=mk(t);
           tile.ice=ch==='i'?1:ch==='I'?2:0;
           tile.chain=ch==='c';
+          tile.vine=ch==='v';
           tile.coin=rng()<coinRate;
         }
         tile.x=c;tile.y=r;tile.r=r;tile.c=c;tile.tr=r;tile.tc=c;grid[r].push(tile);
@@ -468,7 +505,7 @@ function makeBoard(L,rng){
     if(findMoves(grid,true).length){
       const gold=L.p.map(row=>[...row].map(ch=>ch==='#'));
       let n=0;gold.forEach(r=>r.forEach(v=>{if(v)n++;}));
-      return {grid,gold,goldLeft:n,goldTotal:n,score:0,mult:1,time:0,combo:0,lastClear:-9,swaps:[],events:[],collected:new Array(NT).fill(0),coinRate};
+      return {grid,gold,goldLeft:n,goldTotal:n,score:0,mult:1,time:0,combo:0,lastClear:-9,swaps:[],events:[],collected:new Array(NT).fill(0),coinRate,idolsGot:0,vineRate:L.vine||0,vineT:0,fuseRate:L.fuse||0,fuseT:(L.fuse||0)*0.5,fuseLen:L.fuseLen||10};
     }
   }
 }
@@ -486,9 +523,9 @@ function shuffleGrid(G,rng){
 }
 
 function obstacleCounts(G){
-  let ice=0,chain=0,stone=0;
-  for(const row of G.grid)for(const t of row){if(!t||t.clr)continue;if(t.ice)ice++;if(t.chain)chain++;if(t.t===STONE)stone++;}
-  return {ice,chain,stone};
+  let ice=0,chain=0,stone=0,vine=0,idolDepth=null;
+  for(const row of G.grid)for(const t of row){if(!t||t.clr)continue;if(t.ice)ice++;if(t.chain)chain++;if(t.vine)vine++;if(t.t===STONE)stone++;if(t.t===IDOL)idolDepth=N-1-t.r;}
+  return {ice,chain,stone,vine,idolDepth};
 }
 function needStatus(G,L){
   const n=L.need||{},oc=obstacleCounts(G),out=[];
@@ -496,6 +533,8 @@ function needStatus(G,L){
   if(n.chain)out.push({k:'chain',text:'Chains '+oc.chain,done:oc.chain===0});
   if(n.stone)out.push({k:'stone',text:'Boulders '+oc.stone,done:oc.stone===0});
   if(n.color){const t=n.color[0],m=n.color[1],h=Math.min(m,G.collected[t]);out.push({k:'color',t,text:h+' / '+m,done:h>=m});}
+  if(n.vine)out.push({k:'vine',text:'Vines '+oc.vine,done:oc.vine===0});
+  if(n.idol){const got=G.idolsGot>=n.idol;out.push({k:'idol',text:got?'Rescued':(oc.idolDepth===null?'...':oc.idolDepth+' rows to go'),done:got});}
   return out;
 }
 function levelWon(G,L){return G.score>=L.goal&&needStatus(G,L).every(x=>x.done);}
@@ -534,7 +573,33 @@ const LEVELS=[
   o:["s..cc..s",".i....i.","..i..i..","........","........","..i..i..",".i....i.","s..cc..s"]},
  {time:90,goal:5200,need:{ice:1},p:["########","########","########","########","########","########","########","########"],
   o:["IiiiiiiI","i......i","i......i","i......i","i......i","i......i","i......i","IiiiiiiI"],
-  intro:'The inner sanctum. Shatter the frozen wall and claim the temple\'s gold.'}
+  intro:'The inner sanctum. Shatter the frozen wall and claim the temple\'s gold.'},
+ {world:2,time:75,goal:2600,vine:6,need:{vine:1},p:["........","........","...##...","..####..","..####..","...##...","........","........"],
+  o:["........","........","...vv...","..v..v..","..v..v..","...vv...","........","........"],
+  intro:'Welcome to the Jungle Temple. Vines tangle gems so they can\'t be moved or matched, and every few seconds they creep onto a neighbouring gem. Make matches next to them, or blast them, to cut them away. Clear every vine to stop the spread.',introIcon:'vine'},
+ {world:2,time:75,goal:3000,fuse:9,fuseLen:12,p:["#......#","#......#","........","........","........","........","#......#","#......#"],
+  intro:'Fuse gems! A burning fuse appears on a gem every few seconds. Clear it before its countdown ends to defuse it for +1 second. If it blows, you lose 5 seconds.',introIcon:'fuse'},
+ {world:2,time:70,goal:0,need:{idol:1},idol:1,p:["........","........","........","........","........","........","........","........"],
+  o:["...D....","........","........","........","........","...i....","........","........"],
+  intro:'A piece of the ancient Golden Idol! It can\'t be matched or moved, but it sinks as you clear gems beneath it. Bring it down to the bottom row to rescue it. No score goal here: just beat the clock.',introIcon:'idol'},
+ {world:2,time:85,goal:3000,vine:6,need:{vine:1,ice:1},p:["........","........","........","########","########","........","........","........"],
+  o:["v......v",".i....i.","..i..i..","........","........","..i..i..",".i....i.","v......v"]},
+ {world:2,time:80,goal:3200,fuse:9,fuseLen:12,need:{chain:1,color:[2,28]},p:["...##...","..####..","........","........","........","........","..####..","...##..."],
+  o:["........",".c....c.","........","...cc...","...cc...","........",".c....c.","........"]},
+ {world:2,time:80,goal:0,vine:5,need:{idol:1},idol:2,p:["........","........","........","........","........","........","........","........"],
+  o:["....D...","........","...v.v..","........","....s...","...v.v..","........","....i..."],
+  intro:'The second idol piece is wrapped in jungle. Keep the vines in check while you bring it down.'},
+ {world:2,time:85,goal:4400,vine:7,p:["########","#......#","#.####.#","#.#..#.#","#.#..#.#","#.####.#","#......#","########"],
+  o:["........","........","........","...vv...","...vv...","........","........","........"],
+  intro:'A treasure vault overgrown with vines. Score big, and don\'t let the jungle swallow the board.'},
+ {world:2,time:85,goal:3300,fuse:8,fuseLen:12,need:{stone:1},p:["........","........","..####..","..####..","..####..","..####..","........","........"],
+  o:["s......s","........","...ss...","........","........","...ss...","........","s......s"]},
+ {world:2,time:80,goal:0,fuse:10,fuseLen:12,need:{idol:1},idol:3,p:["........","........","........","........","........","........","........","........"],
+  o:["..D.....","........","..s.....","........","..I.....","........","..s.....","........"],
+  intro:'The third piece rests on a pillar of stone and ice. Smash through it, and watch the fuses!'},
+ {world:2,time:95,goal:0,vine:6,fuse:11,fuseLen:12,need:{idol:1},idol:4,p:["........","........","........","........","........","........","........","........"],
+  o:["....D...","...v.v..","....I...","....s...","...v.v..","....I...","....s...","....I..."],
+  intro:'The heart of the Jungle Temple. The final idol piece is buried deep under ice and stone, the vines are spreading and fuses are burning. Bring it home!'}
 ];
 /*ENGINE_END*/
 
@@ -672,10 +737,27 @@ function drawStone(w){
   ctx.beginPath();ctx.moveTo(-w*0.3,-w*0.12);ctx.lineTo(-w*0.06,-w*0.04);ctx.lineTo(0,w*0.24);ctx.moveTo(w*0.12,-w*0.34);ctx.lineTo(w*0.28,w*0.04);ctx.stroke();
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(w*0.2,w*0.24,w*0.06,0,6.283);ctx.arc(-w*0.24,w*0.2,w*0.04,0,6.283);ctx.fill();
 }
+function drawIdol(w,time){
+  const glow=0.5+0.5*Math.sin(time*3);
+  ctx.shadowColor='#ffd34d';ctx.shadowBlur=10+10*glow;
+  const g=ctx.createLinearGradient(0,-w/2,0,w/2);g.addColorStop(0,'#fff1b0');g.addColorStop(0.45,'#f0b833');g.addColorStop(1,'#9a6510');
+  ctx.beginPath();
+  ctx.moveTo(-w*0.5,-w*0.18);
+  for(let i=0;i<5;i++){const x0=-w*0.5+i*w*0.25;ctx.lineTo(x0+w*0.125,-w*0.52);ctx.lineTo(x0+w*0.25,-w*0.18);}
+  ctx.lineTo(w*0.46,w*0.38);ctx.quadraticCurveTo(w*0.46,w*0.5,w*0.3,w*0.5);ctx.lineTo(-w*0.3,w*0.5);ctx.quadraticCurveTo(-w*0.46,w*0.5,-w*0.46,w*0.38);ctx.closePath();
+  ctx.fillStyle=g;ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=2;ctx.strokeStyle='#5a3600';ctx.stroke();
+  ctx.fillStyle='#4a2c00';
+  ctx.fillRect(-w*0.3,-w*0.05,w*0.2,w*0.08);ctx.fillRect(w*0.1,-w*0.05,w*0.2,w*0.08);
+  ctx.fillRect(-w*0.06,w*0.05,w*0.12,w*0.16);
+  ctx.fillRect(-w*0.22,w*0.3,w*0.44,w*0.07);
+  ctx.fillStyle='rgba(255,255,255,'+(0.4+0.4*glow)+')';ctx.beginPath();ctx.arc(-w*0.2,-w*0.01,w*0.035,0,6.283);ctx.arc(w*0.2,-w*0.01,w*0.035,0,6.283);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=w*0.04;ctx.beginPath();ctx.moveTo(-w*0.38,-w*0.12);ctx.lineTo(-w*0.38,w*0.3);ctx.stroke();
+}
 function drawTile(tile,px,py,sc,alpha,time){
   const w=cs*0.86;
   ctx.save();ctx.translate(px,py);ctx.scale(sc,sc);ctx.globalAlpha=alpha;
   if(tile.t===STONE){drawStone(w);ctx.restore();return;}
+  if(tile.t===IDOL){drawIdol(w,time);ctx.restore();return;}
   if(tile.sp==='S'){
     const R=w*0.5;
     ctx.save();ctx.rotate(time*0.8);
@@ -727,6 +809,29 @@ function drawTile(tile,px,py,sc,alpha,time){
       ctx.restore();
     }
   }
+  if(tile.vine){
+    ctx.save();ctx.lineCap='round';
+    for(const [a,o] of [[0.5,-1],[-0.7,1]]){
+      ctx.save();ctx.rotate(a);
+      ctx.beginPath();ctx.moveTo(-w*0.55,0);
+      for(let i=1;i<=6;i++){const x=-w*0.55+i*w*0.183;ctx.quadraticCurveTo(x-w*0.09,o*w*0.16*(i%2?1:-1),x,0);}
+      ctx.strokeStyle='#1d4a17';ctx.lineWidth=w*0.11;ctx.stroke();ctx.strokeStyle='#4fa63a';ctx.lineWidth=w*0.055;ctx.stroke();
+      for(let i=0;i<4;i++){const x=-w*0.4+i*w*0.27;ctx.save();ctx.translate(x,(i%2?1:-1)*w*0.1);ctx.rotate((i%2?1:-1)*0.8);
+        ctx.beginPath();ctx.ellipse(0,0,w*0.11,w*0.05,0,0,6.283);ctx.fillStyle='#62c24a';ctx.fill();ctx.strokeStyle='#1d4a17';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();}
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  if(tile.fuse>0){
+    const urgent=tile.fuse<3,pulse=urgent?0.5+0.5*Math.sin(time*18):0;
+    const bx=-w*0.3,by=-w*0.3,br=w*0.2;
+    ctx.beginPath();ctx.arc(bx,by,br*(1+pulse*0.15),0,6.283);ctx.fillStyle=urgent?'#e2374c':'#2b1c14';ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='#ffd27a';ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold '+(br*1.15)+'px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(String(Math.ceil(tile.fuse)),bx,by+1);
+    const sx=bx+br*0.7,sy=by-br*0.7;
+    for(let i=0;i<4;i++){const a=time*20+i*1.6;ctx.fillStyle=i%2?'#ffd34d':'#ff8a2a';ctx.beginPath();ctx.arc(sx+Math.cos(a)*br*0.35,sy+Math.sin(a)*br*0.35,br*0.14,0,6.283);ctx.fill();}
+  }
   if(tile.ice){
     const a=tile.ice>1?0.74:0.48;
     rr(-w/2-2,-w/2-2,w+4,w+4,w*0.2);ctx.fillStyle='rgba(185,232,255,'+a+')';ctx.fill();
@@ -748,12 +853,12 @@ function makeIcon(t,extra){
   ctx=sv;cs=svcs;
   return iconCache[k]=c.toDataURL();
 }
-const ICON={coin:()=>makeIcon('coin'),ice:()=>makeIcon(1,{ice:1}),ice2:()=>makeIcon(1,{ice:2}),chain:()=>makeIcon(5,{chain:true}),stone:()=>makeIcon(STONE),red:()=>makeIcon(2)};
+const ICON={idol:()=>makeIcon(IDOL),vine:()=>makeIcon(0,{vine:true}),fuse:()=>makeIcon(2,{fuse:7}),coin:()=>makeIcon('coin'),ice:()=>makeIcon(1,{ice:1}),ice2:()=>makeIcon(1,{ice:2}),chain:()=>makeIcon(5,{chain:true}),stone:()=>makeIcon(STONE),red:()=>makeIcon(2)};
 
 /* ---- side panel ---- */
 const hc={};
 function setText(id,v){if(hc[id]!==v){hc[id]=v;$(id).textContent=v;}}
-function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():ICON.stone();}
+function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():n.k==='vine'?ICON.vine():n.k==='idol'?ICON.idol():ICON.stone();}
 function buildSide(){
   const ns=needStatus(G,L);
   $('objs').innerHTML=ns.map((n,i)=>'<div class="chip" id="ob'+i+'"><img alt="" src="'+needIcon(n)+'"><span></span></div>').join('');
@@ -787,8 +892,8 @@ function hud(){
   setText('tm',Math.floor(ts/60)+':'+String(ts%60).padStart(2,'0'));
   $('tmw').classList.toggle('warn',timeLeft<=10&&started&&playing);
   setText('gd',String(G.goldLeft));
-  $('gfill').style.width=(Math.min(1,G.score/L.goal)*100)+'%';
-  setText('gtxt','Score '+G.score+' / '+L.goal);
+  if(L.goal>0){$('gfill').style.width=(Math.min(1,G.score/L.goal)*100)+'%';setText('gtxt','Score '+G.score+' / '+L.goal);}
+  else{const d=obstacleCounts(G).idolDepth,st=G.idolStart||7;const pr=G.idolsGot?1:d===null?0:1-d/st;$('gfill').style.width=(pr*100)+'%';setText('gtxt',G.idolsGot?'Idol rescued!':'Bring the idol down: '+(d===null?'-':d)+' rows to go');}
   const pips=$('cpips').children,n=chainN>0?chainN:0;
   for(let i=0;i<pips.length;i++){
     const on=i<Math.min(n,6);
@@ -855,7 +960,7 @@ function fireTotem(T){
   (sfx['t_'+d.id]||sfx.totem)();
   switch(d.id){
     case 'serpent':{
-      const ts=pickTiles([2,4,6][tier-1],t=>true);
+      const ts=pickTiles([2,4,6][tier-1],t=>t.t!==IDOL);
       ts.forEach((t,i)=>{tfx.push({k:'bolt',x:t.x,y:t.y,t:-i*0.06,dur:0.5});burst(t.x,t.y,0,12,'#c8ffe0');});
       blastCells(G,ts.map(t=>key(t.r,t.c)));shake=Math.max(shake,7);break;
     }
@@ -942,6 +1047,14 @@ function drawTfx(time){
         const t=f.tile,e=Math.min(1,k/0.85),tx=X(t.x)+cs*0.26,ty=Y(t.y)+cs*0.26;
         const y=-cs+(ty+cs)*e*e,sq=Math.abs(Math.cos(time*14+t.x));
         ctx.translate(tx,y);ctx.scale(Math.max(0.15,sq),1);ctx.shadowColor='#ffd34d';ctx.shadowBlur=14;drawCoin(0,0,cs*0.2);
+        break;
+      }
+      case 'idolrise':{
+        const x=X(f.x),y=Y(f.y)-k*cs*3,a=k<0.7?1:(1-k)/0.3;
+        ctx.globalAlpha=a;
+        const gl=ctx.createRadialGradient(x,y,0,x,y,cs*1.6);gl.addColorStop(0,'rgba(255,230,140,.8)');gl.addColorStop(1,'rgba(255,230,140,0)');
+        ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y,cs*1.6,0,6.283);ctx.fill();
+        ctx.translate(x,y);ctx.scale(1+k*0.6,1+k*0.6);drawIdol(cs*0.86,time);
         break;
       }
       case 'tint':
@@ -1045,7 +1158,9 @@ function drawTfx(time){
 /* ---- panels ---- */
 function starsHtml(n){return [1,2,3].map(i=>'<span class="'+(i<=n?'':'off')+'">&#9733;</span>').join('');}
 function goalChips(Lv){
-  const n=Lv.need||{},out=['<div class="chip"><span>Score '+Lv.goal+'</span></div>'];
+  const n=Lv.need||{},out=Lv.goal>0?['<div class="chip"><span>Score '+Lv.goal+'</span></div>']:[];
+  if(n.idol)out.push('<div class="chip"><img alt="" src="'+ICON.idol()+'"><span>Bring the idol piece to the bottom</span></div>');
+  if(n.vine)out.push('<div class="chip"><img alt="" src="'+ICON.vine()+'"><span>Clear all vines</span></div>');
   if(n.ice)out.push('<div class="chip"><img alt="" src="'+ICON.ice()+'"><span>Break all ice</span></div>');
   if(n.chain)out.push('<div class="chip"><img alt="" src="'+ICON.chain()+'"><span>Break all chains</span></div>');
   if(n.stone)out.push('<div class="chip"><img alt="" src="'+ICON.stone()+'"><span>Smash all boulders</span></div>');
@@ -1057,6 +1172,9 @@ function showPanel(html){$('panel').innerHTML=html;$('overlay').hidden=false;$('
 function recommend(Lv){
   const n=Lv.need||{},out=[],nc=Lv.colors||NT;
   const add=(id,why)=>{if(!out.some(o=>o.id===id))out.push({id,why});};
+  if(n.idol){add('eagle','clearing whole rows (and a column at 3 stars) drops the idol fast');add('serpent','its lightning breaks the ice and boulders under the idol');add('jaguar','bombs blow open the column below the idol');}
+  if(Lv.fuse)add('rain','extra seconds soak up blown fuses');
+  if(n.vine||Lv.vine)add('serpent','its lightning cuts through vines');
   if(n.ice||n.stone)add('serpent','its lightning cracks ice and smashes boulders');
   if(n.chain)add('eagle','it sweeps a whole row, breaking every chain it touches');
   if(n.chain)add('jaguar','its bombs break chains in a wide area');
@@ -1169,7 +1287,11 @@ function showMenu(){
   const un=unlocked();
   let h='<h1>Temple of the Sun</h1><p>Reach each level\'s goals before time runs out. Collect coins to buy and upgrade totems.</p><div class="wallet">Coins: '+prog.coins+'</div><div id="levels">';
   for(let i=0;i<LEVELS.length;i++){
-    const s=prog.stars[i]||0;
+    const s=prog.stars[i]||0,wd=LEVELS[i].world||1;
+    if(i===0||wd!==(LEVELS[i-1].world||1)){
+      const ip=wd===2?' <span class="idolct"><img alt="" src="'+ICON.idol()+'">'+Object.keys(prog.idol||{}).length+' / 4</span>':'';
+      h+='<div class="wh">'+(wd===1?'World 1 &middot; Temple of the Sun':'World 2 &middot; The Jungle Temple')+ip+'</div>';
+    }
     h+='<button data-i="'+i+'"'+(i>un?' disabled':'')+'>'+(i+1)+'<small>'+'&#9733;'.repeat(s)+'</small></button>';
   }
   h+='</div><p style="font-size:13px">Match 4 = line blaster &middot; L or T = bomb &middot; Match 5 = Sun gem. Match the same colour again and again to build a chain for bonus time, bombs, Sun gems and 2x points.</p>';
@@ -1188,6 +1310,7 @@ function beginLevel(i){
   tot=prog.equip.map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id],ch:0,flash:0}));
   over=false;playing=true;sel=null;down=null;hint=null;idle=0;quietT=0;moveChecked=false;goalAt=-1;timeUpAt=-1;armed=null;
   parts=[];texts=[];effects=[];tfx=[];
+  {const d=obstacleCounts(G).idolDepth;G.idolStart=d===null?7:d;}
   buildSide();$('overlay').hidden=true;hud();
 }
 
@@ -1199,16 +1322,18 @@ function finish(win){
     stars=1+(timeLeft>=L.time*0.2?1:0)+(timeLeft>=L.time*0.4?1:0);
     G.score+=left*10;bonus=3+3*stars;
     prog.stars[levelIdx]=Math.max(prog.stars[levelIdx]||0,stars);sfx.win();
+    if(L.idol){prog.idol=prog.idol||{};prog.idol[L.idol]=1;}
   }else sfx.lose();
-  prog.coins+=levelCoins+bonus;saveProg();hud();
-  const coinLine='<div class="wallet">Coins: +'+levelCoins+' collected'+(bonus?' +'+bonus+' bonus':'')+' &rarr; '+prog.coins+'</div>';
+  const gotCoins=levelCoins;prog.coins+=levelCoins+bonus;levelCoins=0;saveProg();hud();
+  const coinLine='<div class="wallet">Coins: +'+gotCoins+' collected'+(bonus?' +'+bonus+' bonus':'')+' &rarr; '+prog.coins+'</div>';
   let h;
   if(win){
-    h='<h1>Temple Conquered!</h1><div class="stars">'+starsHtml(stars)+'</div><p>Score '+G.score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
+    const idolMsg=L.idol?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Idol piece '+L.idol+' of 4 recovered!</b> '+(Object.keys(prog.idol).length>=4?'<b>All four pieces are yours: the Golden Idol is whole again!</b> Its power will awaken soon...':'You now hold '+Object.keys(prog.idol).length+' of the 4 pieces of the Golden Idol.')+'</div></div>':'';
+    h='<h1>'+(L.idol?'Idol Rescued!':'Temple Conquered!')+'</h1><div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+'<p>Score '+G.score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
       (levelIdx<LEVELS.length-1?'<button class="gold" id="bNext">Next level</button>':'')+'<button id="bAgain">Replay</button><button id="bShop">Shop</button><button id="bLv">Levels</button></div>';
   }else{
     const miss=[];if(G.score<L.goal)miss.push('score '+G.score+' of '+L.goal);
-    needStatus(G,L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.text+' left'));
+    needStatus(G,L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.text+' left'));
     h='<h1>Time\'s Up</h1><p>Still needed: '+miss.join(', ')+'.</p><p style="font-size:13px">You keep the coins you collected. Totems and the hourglass can help.</p>'+coinLine+'<div class="btns"><button class="gold" id="bAgain">Try again</button><button id="bShop">Shop</button><button id="bLv">Levels</button></div>';
   }
   showPanel(h);
@@ -1236,6 +1361,7 @@ cv.addEventListener('pointerdown',e=>{
   const cell=cellAt(e);if(!cell)return;
   const t=G.grid[cell[0]][cell[1]];if(!t)return;
   if(armed==='hammer'){
+    if(t.t===IDOL){toast('The idol can\'t be smashed - bring it down!');return;}
     if(!t.clr&&!t.lock){
       armed=null;prog.items.hammer--;saveProg();
       effects.push({sp:'ring',r:t.y,c:t.x,t:0});shake=6;sfx.special();
@@ -1280,11 +1406,23 @@ function burst(c,r,t,n,colOverride){
 function handleEvent(ev){
   if(ev.type==='swap'){sfx.swap();}
   else if(ev.type==='bad'||ev.type==='blocked'){sfx.bad();}
+  else if(ev.type==='idol'){
+    sfx.win();bigText({x:3.5,y:3,t:0,s:'Idol piece rescued!',big:true});
+    tfx.push({k:'idolrise',x:ev.x,y:ev.y,t:0,dur:1.4});burst(ev.x,ev.y,-1,40,'#ffe08a');shake=10;
+  }
+  else if(ev.type==='fuse'){
+    if(!over&&started){timeLeft=Math.max(0,timeLeft-5);bigText({x:ev.x,y:ev.y,t:0,s:'-5 sec',big:true,col:'#ff6b5e'});}
+    burst(ev.x,ev.y,2,30,'#ff8a2a');effects.push({sp:'B',r:ev.y,c:ev.x,t:0});shake=12;glide(120,40,0.5,'sawtooth',0.1);
+    const tw=$('tmw');tw.classList.remove('hurt');void tw.offsetWidth;tw.classList.add('hurt');
+  }
+  else if(ev.type==='vine'){burst(ev.x,ev.y,0,6,'#62c24a');tone(220,0.12,'triangle',0.03);}
+  else if(ev.type==='fusenew'){tone(900,0.06,'square',0.025);}
   else if(ev.type==='clear'){
     hint=null;idle=0;
     if(ev.removed.length)sfx.match(Math.min(ev.combo,8));
     if(ev.fx.length||ev.spawns.length)sfx.special();
     if(ev.cracked.length)sfx.crack();
+    if(ev.defused&&!over&&started){addTime(ev.defused);}
     let sx=0,sy=0;
     for(const rm of ev.removed){burst(rm.tile.x,rm.tile.y,rm.tile.t,ev.fx.length?14:7);sx+=rm.tile.x;sy+=rm.tile.y;}
     for(const t of ev.cracked)burst(t.x,t.y,0,10,'#dff6ff');
@@ -1371,6 +1509,13 @@ function draw(time){
       rr(x+1,y+1,cs-2,cs-2,cs*0.12);ctx.fillStyle=(r+c)%2?'#1c2629':'#202c2f';ctx.fill();
       ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.05)';ctx.stroke();
     }
+  }
+  let idolT=null;for(const row of G.grid)for(const t of row)if(t&&t.t===IDOL&&!t.clr)idolT=t;
+  if(idolT){
+    const x=pad+idolT.c*cs,y0=pad+(idolT.y+1)*cs,y1=pad+8*cs,pulse=0.5+0.5*Math.sin(time*4);
+    if(y1>y0){const gg=ctx.createLinearGradient(0,y0,0,y1);gg.addColorStop(0,'rgba(255,211,77,.05)');gg.addColorStop(1,'rgba(255,211,77,'+(0.25+0.2*pulse)+')');ctx.fillStyle=gg;ctx.fillRect(x+2,y0,cs-4,y1-y0);}
+    ctx.fillStyle='rgba(255,211,77,'+(0.6+0.4*pulse)+')';
+    const cx=x+cs/2,ty=pad+8*cs+pad*0.12;ctx.beginPath();ctx.moveTo(cx-pad*1.6,ty);ctx.lineTo(cx+pad*1.6,ty);ctx.lineTo(cx,ty+pad*0.8);ctx.closePath();ctx.fill();
   }
   if(sel){const x=pad+sel.x*cs,y=pad+sel.y*cs;rr(x+2,y+2,cs-4,cs-4,cs*0.15);ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=12;ctx.stroke();ctx.shadowBlur=0;}
   const popping=[];
