@@ -1548,15 +1548,17 @@ function showStart(i){
   $('bLv').onclick=showMap;
 }
 
+const idolWhole=()=>Object.keys(prog.idol||{}).length>=4;
+const pr=n=>idolWhole()?Math.round(n*0.9):n;
 function showMarket(key,back){
   const p=prog,M=MARKET_INFO[key],mr=marketsReached();
   $('map').hidden=true;
   setScene(key,'full');
   $('overlay').classList.add('mk');document.body.classList.add('inmarket');
-  let h='<div class="leg">Market</div><h1>'+M.title+'</h1><p class="blurb">'+M.tag+'</p><div class="wallet">Coins: '+p.coins+'</div>';
+  let h='<div class="leg">Market</div><h1>'+M.title+'</h1><p class="blurb">'+M.tag+'</p><div class="wallet">Coins: '+p.coins+'</div>'+(idolWhole()?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Golden Idol:</b> merchants bow to its holder. Everything here is 10% off!</div></div>':'');
   if(M.spec){
     const sp=M.spec,own=has(sp.id);
-    h+='<h2>Local speciality</h2><div class="shoprow spec"><div class="si"><b>'+sp.name+'</b><br>'+sp.desc+'</div><div class="sb">'+(own?'<button disabled>Owned</button>':'<button data-a="spec" data-id="'+sp.id+'"'+(p.coins<sp.price?' disabled':'')+'>Buy '+sp.price+'</button>')+'</div></div>';
+    h+='<h2>Local speciality</h2><div class="shoprow spec"><div class="si"><b>'+sp.name+'</b><br>'+sp.desc+'</div><div class="sb">'+(own?'<button disabled>Owned</button>':'<button data-a="spec" data-id="'+sp.id+'"'+(p.coins<pr(sp.price)?' disabled':'')+'>Buy '+pr(sp.price)+'</button>')+'</div></div>';
   }
   h+='<h2>Magic passports</h2><p style="font-size:13px">A passport\'s magic is released when <b>you</b> make two matches of its colour in a row, and again on every match of that colour while the streak lasts.</p>';
   TOTEMS.forEach(t=>{
@@ -1566,28 +1568,28 @@ function showMarket(key,back){
     info+=tier?'Now: '+t.fx[tier-1]+(tier<3?'<br>Next: '+t.fx[tier]:''):'Magic: '+t.fx[0];
     info+='<br><span class="best">Best for '+t.best+'.</span>';
     let btns='';
-    if(!tier)btns='<button data-a="buy" data-id="'+t.id+'"'+(p.coins<PRICE.unlock?' disabled':'')+'>Buy '+PRICE.unlock+'</button>';
+    if(!tier)btns='<button data-a="buy" data-id="'+t.id+'"'+(p.coins<pr(PRICE.unlock)?' disabled':'')+'>Buy '+pr(PRICE.unlock)+'</button>';
     else if(tier<3&&mr<GATE.up[tier])btns='<button disabled>'+(tier+1)+'-star at a later market</button>';
-    else if(tier<3)btns='<button data-a="up" data-id="'+t.id+'"'+(p.coins<PRICE.up[tier]?' disabled':'')+'>Upgrade '+PRICE.up[tier]+'</button>';
+    else if(tier<3)btns='<button data-a="up" data-id="'+t.id+'"'+(p.coins<pr(PRICE.up[tier])?' disabled':'')+'>Upgrade '+pr(PRICE.up[tier])+'</button>';
     else btns='<button disabled>Max</button>';
     h+='<div class="shoprow'+(p.equip.includes(t.id)?' eq':'')+'"><img alt="" src="'+tIcon(t)+'"><div class="si">'+info+'</div><div class="sb">'+btns+'</div></div>';
   });
   h+='<h2>Travel goods</h2>';
-  if(p.slots<3)h+='<div class="shoprow"><div class="si"><b>Travel case</b><br>Carry '+(p.slots+1)+' passports at once</div><div class="sb">'+(mr<GATE.slot[p.slots]?'<button disabled>At a later market</button>':'<button data-a="slot"'+(p.coins<PRICE.slot[p.slots]?' disabled':'')+'>Buy '+PRICE.slot[p.slots]+'</button>')+'</div></div>';
-  h+='<div class="shoprow"><div class="si"><b>Hammer</b> (have '+p.items.hammer+')<br>Smash any one gem, ice layer or boulder</div><div class="sb"><button data-a="hammer"'+(p.coins<PRICE.hammer||p.items.hammer>=MAXITEM?' disabled':'')+'>Buy '+PRICE.hammer+'</button></div></div>';
-  h+='<div class="shoprow"><div class="si"><b>Hourglass</b> (have '+p.items.glass+')<br>Adds 8 seconds when used</div><div class="sb"><button data-a="glass"'+(p.coins<PRICE.glass||p.items.glass>=MAXITEM?' disabled':'')+'>Buy '+PRICE.glass+'</button></div></div>';
+  if(p.slots<3)h+='<div class="shoprow"><div class="si"><b>Travel case</b><br>Carry '+(p.slots+1)+' passports at once</div><div class="sb">'+(mr<GATE.slot[p.slots]?'<button disabled>At a later market</button>':'<button data-a="slot"'+(p.coins<pr(PRICE.slot[p.slots])?' disabled':'')+'>Buy '+pr(PRICE.slot[p.slots])+'</button>')+'</div></div>';
+  h+='<div class="shoprow"><div class="si"><b>Hammer</b> (have '+p.items.hammer+')<br>Smash any one gem, ice layer or boulder</div><div class="sb"><button data-a="hammer"'+(p.coins<pr(PRICE.hammer)||p.items.hammer>=MAXITEM?' disabled':'')+'>Buy '+pr(PRICE.hammer)+'</button></div></div>';
+  h+='<div class="shoprow"><div class="si"><b>Hourglass</b> (have '+p.items.glass+')<br>Adds 8 seconds when used</div><div class="sb"><button data-a="glass"'+(p.coins<pr(PRICE.glass)||p.items.glass>=MAXITEM?' disabled':'')+'>Buy '+pr(PRICE.glass)+'</button></div></div>';
   h+='<div class="btns"><button class="gold" id="bBack">Leave the market</button></div>';
   const st=$('panel').scrollTop;
   showPanel(h);$('panel').scrollTop=st;
   $('bBack').onclick=()=>{$('overlay').classList.remove('mk');document.body.classList.remove('inmarket');back();};
   $('panel').querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a,id=b.dataset.id;
-    if(a==='buy'&&p.coins>=PRICE.unlock){p.coins-=PRICE.unlock;p.owned[id]=1;if(p.equip.length<p.slots)p.equip.push(id);sfx.coin();toast(TOTEMS.find(t=>t.id===id).name+' issued!'+(p.equip.includes(id)?'':' Choose to carry it before your next city.'));}
-    else if(a==='up'){const t=p.owned[id];if(t<3&&p.coins>=PRICE.up[t]&&mr>=GATE.up[t]){p.coins-=PRICE.up[t];p.owned[id]=t+1;sfx.coin();}}
-    else if(a==='slot'&&p.slots<3&&p.coins>=PRICE.slot[p.slots]&&mr>=GATE.slot[p.slots]){p.coins-=PRICE.slot[p.slots];p.slots++;sfx.coin();}
-    else if(a==='hammer'&&p.coins>=PRICE.hammer&&p.items.hammer<MAXITEM){p.coins-=PRICE.hammer;p.items.hammer++;sfx.coin();}
-    else if(a==='glass'&&p.coins>=PRICE.glass&&p.items.glass<MAXITEM){p.coins-=PRICE.glass;p.items.glass++;sfx.coin();}
-    else if(a==='spec'&&M.spec&&p.coins>=M.spec.price&&!has(id)){p.coins-=M.spec.price;p.perks[id]=1;sfx.totem();toast(M.spec.name+' bought!');}
+    if(a==='buy'&&p.coins>=pr(PRICE.unlock)){p.coins-=pr(PRICE.unlock);p.owned[id]=1;if(p.equip.length<p.slots)p.equip.push(id);sfx.coin();toast(TOTEMS.find(t=>t.id===id).name+' issued!'+(p.equip.includes(id)?'':' Choose to carry it before your next city.'));}
+    else if(a==='up'){const t=p.owned[id];if(t<3&&p.coins>=pr(PRICE.up[t])&&mr>=GATE.up[t]){p.coins-=pr(PRICE.up[t]);p.owned[id]=t+1;sfx.coin();}}
+    else if(a==='slot'&&p.slots<3&&p.coins>=pr(PRICE.slot[p.slots])&&mr>=GATE.slot[p.slots]){p.coins-=pr(PRICE.slot[p.slots]);p.slots++;sfx.coin();}
+    else if(a==='hammer'&&p.coins>=pr(PRICE.hammer)&&p.items.hammer<MAXITEM){p.coins-=pr(PRICE.hammer);p.items.hammer++;sfx.coin();}
+    else if(a==='glass'&&p.coins>=pr(PRICE.glass)&&p.items.glass<MAXITEM){p.coins-=pr(PRICE.glass);p.items.glass++;sfx.coin();}
+    else if(a==='spec'&&M.spec&&p.coins>=pr(M.spec.price)&&!has(id)){p.coins-=pr(M.spec.price);p.perks[id]=1;sfx.totem();toast(M.spec.name+' bought!');}
     saveProg();showMarket(key,back);
   });
 }
@@ -1624,7 +1626,7 @@ function finish(win){
   const coinLine='<div class="wallet">Coins: +'+gotCoins+' collected'+(bonus?' +'+bonus+' bonus':'')+' &rarr; '+prog.coins+'</div>';
   let h;
   if(win){
-    const idolMsg=L.idol?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Idol piece '+L.idol+' of 4 recovered!</b> '+(Object.keys(prog.idol).length>=4?'<b>All four pieces are yours: the Golden Idol is whole again!</b> Its power will awaken soon...':'You now hold '+Object.keys(prog.idol).length+' of the 4 pieces of the Golden Idol.')+'</div></div>':'';
+    const idolMsg=L.idol?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Idol piece '+L.idol+' of 4 recovered!</b> '+(Object.keys(prog.idol).length>=4?'<b>All four pieces are yours: the Golden Idol is whole again!</b> Merchants everywhere will honour it: every market is now 10% cheaper.':'You now hold '+Object.keys(prog.idol).length+' of the 4 pieces of the Golden Idol. Rebuild it for 10% off at every market.')+'</div></div>':'';
     const last=levelIdx>=LEVELS.length-1;
     const mkMsg=L.market?'<div class="intro"><div><b>'+MARKET_INFO[L.market].title+' is open!</b> '+MARKET_INFO[L.market].tag+'.'+(first&&marketsReached()===1?' Markets are the only place to buy passports and travel goods, and you can come back to any market you\'ve reached from the map.':'')+'</div></div>':'';
     h=(last?'<h1>Around the World!</h1><p class="blurb">You made it back to London: the wager is won!</p>':'<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>City Conquered!</h1>')+'<div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+mkMsg+'<p>Score '+G.score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+

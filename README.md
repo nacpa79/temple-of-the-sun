@@ -10,7 +10,7 @@ Use the GitHub Pages link for this repository, or open `index.html` in any moder
 
 - **80 cities, 16 legs:** travel from London eastward through Europe, Egypt, India, Asia, the Pacific, South and Central America and the USA, then back home across the Atlantic. Progress is shown on a vintage world map.
 - **Match gems** to beat each city's goals before the clock runs out: score targets, gem tributes, and clearing obstacles that fit the place (ice in the Alps, boulders in the desert, vines in the jungle, fireworks fuses in Asia).
-- **Idol rescues:** four cities hide pieces of a Golden Idol that you sink to the bottom of the board.
+- **Idol rescues:** four cities hide pieces of a Golden Idol that you sink to the bottom of the board. Rebuild it and every market is 10% cheaper.
 - **Magic passports:** each one is tied to a gem colour and releases its magic when you make two matches of that colour in a row (and again on every match while the streak lasts). Six passports, each upgradable to three stars.
 - **Markets** every five cities (Paris, Rome, the Grand Bazaar, Cairo, Mumbai, Bangkok's floating market, Tokyo, Rio's carnival and more), each with an illustrated scene. Markets are the only place to buy passports, travel cases, Hammers and Hourglasses, plus each city's local speciality.
 - **Coins** also boost your points during a city through the Treasure bonus.
