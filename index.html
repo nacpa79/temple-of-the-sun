@@ -695,13 +695,13 @@ const CITIES=[
  ['London',-0.13,51.5,'ice,chain,stone,vine','The final stretch to win the wager!']
 ];
 const CHALLENGES={
- 15:{type:'lock',title:'Detained!',story:'A detective is convinced you are a bank robber and has you locked in the harbour jail. The key to your cell is hidden under one of the crates. Smash them and find it before your steamer leaves!',n:12},
+ 15:{type:'lock',title:'Detained!',story:'A detective is convinced you are a bank robber and has you locked in the harbour jail. The key to your cell is hidden under one of the crates. Smash them and find it before your steamer leaves!',n:14},
  26:{type:'coins',title:'Buy an Elephant',story:'The railway ends in the middle of the jungle! The only way on is by elephant, and its owner drives a hard bargain. Collect the coins to buy it.',n:26},
  46:{type:'crates',title:'Coal for the Boilers',story:'Halfway across the Pacific the steamer runs low on coal. Smash crates of fuel to feed the boilers before it drifts to a stop.',n:34},
  60:{type:'coins',title:'Bribe the Harbour Master',story:'The last ship north is full. The harbour master can find you a berth... for the right price. Collect the coins before she sails.',n:32},
  71:{type:'sprint',title:'Full Steam Over the Bridge',story:'The bridge ahead is cracked! The driver says the train can only make it across at top speed. Score fast, before the bridge gives way!'},
  75:{type:'crates',title:'Burn the Ship!',story:'The Atlantic steamer is out of coal mid-ocean. You buy the ship from the furious captain and burn its own timbers for fuel. Smash every crate you can!',n:40},
- 78:{type:'lock',title:'Arrested on the Docks!',story:'So close to home, and the detective finally arrests you! The key to the cell is under one of the crates. Find it and race for the London train!',n:16}
+ 78:{type:'lock',title:'Arrested on the Docks!',story:'So close to home, and the detective finally arrests you! The key to the cell is under one of the crates. Find it and race for the London train!',n:18}
 };
 const SCORECH={
  4:{need:{streak:3},intro:'A scoring city! Build a colour streak of 3: match the same colour three times in a row with your own moves.'},
@@ -794,14 +794,14 @@ function buildLevels(){
     if(has('ice')||has('ice2')){const n=(idol?5:10)+Math.round(12*d);const thick=has('ice2')?0.55:0.25*d;place(n,()=>rng()<thick?'I':'i');if(!idol)L.need.ice=1;}
     if(has('chain')){place(7+Math.round(9*d),'c');if(!idol)L.need.chain=1;}
     if(has('stone')){place(6+Math.round(8*d),'s');if(!idol)L.need.stone=1;}
-    if(has('vine')){place(6+Math.round(6*d),'v');L.vine=+(6-2.5*d).toFixed(1);if(!idol&&!has('rush'))L.need.vine=1;}
+    if(has('vine')){place(4+Math.round(5*d),'v');L.vine=+(7-2*d).toFixed(1);if(!idol&&!has('rush'))L.need.vine=1;}
     if(has('fuse')){L.fuse=+(10-2.5*d).toFixed(1);L.fuseLen=Math.max(10,Math.round(12-2*d));}
     if(has('rush')){L.need={};L.p=pick([GOLDS[3],GOLDS[4],GOLDS[5],GOLDS[7]]);}
     if(has('color')){const t=Math.floor(rng()*L.colors);L.need.color=[t,26+Math.round(20*d)];}
     if(has('gold'))L.p=pick([GOLDS[3],GOLDS[4],GOLDS[7]]);
     if(o.some(r=>r.some(ch=>ch!=='.')))L.o=o.map(r=>r.join(''));
     const nNeeds=Object.keys(L.need).filter(k=>k!=='idol').length;
-    L.time=idol?55+idolN*5:50+Math.round(d*20/5)*5+nNeeds*5;
+    L.time=60+Math.round(d*30/5)*5+(idol?15:0)+nNeeds*5;
     if(idol)L.goal=0;
     else{
       let rate=(55+140*d)*(has('rush')?1.15:1)*(0.8+0.2*Math.min(1,i/4));
@@ -839,7 +839,7 @@ function buildLevels(){
       const blank=()=>{const a=[];for(let r=0;r<8;r++)a.push('........'.split(''));return a;};
       const oo=blank();
       const putK=n=>{const cand=[];for(let r=1;r<8;r++)for(let c=0;c<8;c++)cand.push([r,c]);for(let k=cand.length-1;k>0;k--){const j=Math.floor(rng()*(k+1));[cand[k],cand[j]]=[cand[j],cand[k]];}cand.slice(0,n).forEach(([r,c])=>oo[r][c]='k');};
-      if(CH.type==='lock'){putK(CH.n);L.need.key=1;L.time=45;L.goal=0;}
+      if(CH.type==='lock'){putK(CH.n);L.need.key=1;L.time=60;L.goal=0;}
       if(CH.type==='coins'){L.need.coins=CH.n;L.coinRate=0.14;L.time=60;L.goal=0;}
       if(CH.type==='crates'){putK(10);L.crateRate=0.12;L.need.smash=CH.n;L.time=60;L.goal=0;}
       if(CH.type==='sprint'){L.time=45;L.goal=Math.round(45*(46+10*d)/100)*100;L.p=GOLDS[3];}
