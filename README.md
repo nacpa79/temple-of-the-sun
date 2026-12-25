@@ -14,6 +14,9 @@ Use the GitHub Pages link for this repository, or open `index.html` in any moder
 - **Magic passports:** each one is tied to a gem colour and releases its magic when you make two matches of that colour in a row (and again on every match while the streak lasts). Six passports, each upgradable to three stars.
 - **Markets** every five cities (Paris, Rome, the Grand Bazaar, Cairo, Mumbai, Bangkok's floating market, Tokyo, Rio's carnival and more), each with an illustrated scene. Markets are the only place to buy passports, travel cases, Hammers and Hourglasses, plus each city's local speciality.
 - **Coins** also boost your points during a city through the Treasure bonus.
+- **Special challenges** drawn from the book: detained by a detective (find the key under the crates), buying an elephant and bribing a harbour master (coin targets), feeding the boilers and burning the ship for fuel (smash crates), and a full-steam dash over a cracked bridge.
+- **The International Date Line:** cross it heading east and you gain an Extra Day: 30 bonus seconds when a clock runs out, or a reward if you still have it in London.
+- Animated travel between cities by ship, train or balloon, and 1872-style market scenes.
 
 Progress is saved in your browser.
 
