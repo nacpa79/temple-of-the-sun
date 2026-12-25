@@ -154,6 +154,15 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 .shoprow.dim{opacity:.5}
 .shoprow.spec{border-color:#e7b437;background:#1d1a0b}
 .best{color:#9fc7a8}
+.hist{font-size:12px;color:#9fb3a6;margin:4px 0}
+.stwrap{overflow:auto;max-height:55vh;border:1px solid #3d4a44;border-radius:8px}
+.st{border-collapse:collapse;width:100%;font-size:12px}
+.st th{position:sticky;top:0;background:#22302f;color:#cdbb7a;padding:5px 4px;text-align:right}
+.st td{padding:4px;text-align:right;border-top:1px solid #2a3532}
+.st td:nth-child(2),.st th:nth-child(2){text-align:left}
+.st tr.easy td{color:#ffe08a;background:#2a2410}
+.st tr.hard td{color:#ffb3a8;background:#2a1414}
+#stTxt{width:100%;height:120px;margin-top:8px;background:#0b1214;color:#d9d2bd;border:1px solid #3d4a44;border-radius:8px;font-size:11px}
 .chal{display:inline-block;background:linear-gradient(#e2374c,#8a1424);color:#fff;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;font-size:13px;padding:4px 12px;border-radius:8px;margin:6px 0;box-shadow:0 2px 0 #000a}
 .intro.story{border-color:#e2374c;background:#1d0f12;font-style:italic}
 #map{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:#1a140c;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -171,7 +180,8 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 #map{position:fixed;}
 #msvg{flex:1;min-height:0;width:100%;display:block;touch-action:manipulation}
 #msvg .city:hover circle,#msvg .city:hover rect{filter:brightness(1.15)}
-.mfoot #mreset{margin-left:auto;opacity:.8;font-size:13px}
+.mfoot #mstats{margin-left:auto;font-size:13px}
+.mfoot #mreset{opacity:.8;font-size:13px}
 .mfoot{display:flex;gap:8px;justify-content:center;padding:8px;background:linear-gradient(#24190c,#3a2a16);border-top:2px solid #8a6a35;flex-wrap:wrap}
 #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#000b;color:var(--gold);padding:10px 18px;border-radius:12px;font-size:18px;letter-spacing:.06em;pointer-events:none;opacity:0;transition:opacity .3s;z-index:20;border:1px solid #8a7a45;white-space:nowrap}
 #toast.on{opacity:1}
@@ -180,7 +190,7 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
   <div class="mhead"><div class="mt"><div class="mlogo">Around the World in 80 Matches</div><div id="mtitle"></div></div><div class="row"><span class="chip" id="mcoins"></span><span class="chip" id="midol"></span><button id="msnd">Sound: on</button></div></div>
   <svg id="msvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><g id="mstatic"></g><g id="mdyn"></g></svg>
   <div id="arrive"></div>
-  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button><button id="mreset">Reset progress</button></div>
+  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button><button id="mstats">Level stats</button><button id="mreset">Reset progress</button></div>
 </div>
 <div id="toast"></div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
@@ -855,6 +865,19 @@ function loadProg(){
   return p;
 }
 let prog=loadProg();
+let hist={};try{hist=JSON.parse(localStorage.getItem('travel80Hist')||'{}')||{};}catch(e){hist={};}
+const saveHist=()=>{try{localStorage.setItem('travel80Hist',JSON.stringify(hist));}catch(e){}};
+function recordPlay(i,win,score,left){
+  const h=hist[i]||(hist[i]={plays:0,wins:0,first:0,sum:0,best:0,leftSum:0,bestLeft:0});
+  h.plays++;h.sum+=score;h.best=Math.max(h.best,score);
+  if(win){h.wins++;if(!h.first)h.first=h.plays;h.leftSum+=left;h.bestLeft=Math.max(h.bestLeft,left);}
+  saveHist();
+}
+function histLine(i){
+  const h=hist[i];if(!h)return '';
+  const Lv=LEVELS[i];
+  return '<div class="hist">Played '+h.plays+'x &middot; won '+h.wins+(h.first?' (1st win on try '+h.first+')':'')+(Lv.goal>0?' &middot; avg '+Math.round(h.sum/h.plays)+' &middot; best '+h.best:'')+(h.wins?' &middot; avg '+Math.round(h.leftSum/h.wins)+'s left on wins':'')+'</div>';
+}
 const saveProg=()=>{try{localStorage.setItem('travel80V1',JSON.stringify(prog));}catch(e){}};
 const unlocked=()=>{let n=0;while(n<LEVELS.length&&prog.stars[n])n++;return Math.min(n,LEVELS.length-1);};
 
@@ -1629,7 +1652,7 @@ function showStart(i){
   levelIdx=i;const Lv=LEVELS[i];
   $('map').hidden=true;
   setScene(legScene(Lv.leg),'dim');
-  let h=cityTitle(i)+(Lv.ch?'<div class="chal">Special challenge: '+Lv.chTitle+'</div><div class="intro story"><div>'+Lv.story+'</div></div>':'<p class="blurb">'+Lv.blurb+'</p>')+goalChips(Lv)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
+  let h=cityTitle(i)+(Lv.ch?'<div class="chal">Special challenge: '+Lv.chTitle+'</div><div class="intro story"><div>'+Lv.story+'</div></div>':'<p class="blurb">'+Lv.blurb+'</p>')+goalChips(Lv)+histLine(i)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
   if(Lv.intro){
     const ic=Lv.introIcon&&ICON[Lv.introIcon]?'<img alt="" src="'+ICON[Lv.introIcon]()+'">':'';
     h+='<div class="intro">'+ic+'<div>'+Lv.intro+'</div></div>';
@@ -1732,6 +1755,7 @@ function finish(win){
   if(over)return;
   over=true;playing=false;armed=null;
   let stars=0;const left=Math.ceil(Math.max(0,timeLeft));let bonus=0;const first=!prog.stars[levelIdx];
+  recordPlay(levelIdx,win,G.score,win?left:0);
   if(win){
     stars=1+(timeLeft>=L.time*0.2?1:0)+(timeLeft>=L.time*0.4?1:0);
     G.score+=left*10;bonus=3+3*stars;
@@ -1754,6 +1778,7 @@ function finish(win){
     needStatus(G,L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.k==='key'?'the hidden key':['coins','smash'].includes(n.k)?n.text:n.text+' left'));
     h='<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>Time\'s Up</h1><p>Still needed: '+miss.join(', ')+'.</p><p style="font-size:13px">You keep the coins you collected. Passports and the hourglass can help.</p>'+coinLine+'<div class="btns"><button class="gold" id="bAgain">Try again</button><button id="bLv">Map</button></div>';
   }
+  h=h.replace('<div class="btns">',histLine(levelIdx)+'<div class="btns">');
   showPanel(h);
   const goNext=()=>travelTo(levelIdx+1,()=>showStart(levelIdx+1));
   const n=$('bNext');if(n)n.onclick=goNext;
@@ -1911,6 +1936,34 @@ function showMap(){
 $('mprev').onclick=()=>{if(mapLeg>0){lastLeg=mapLeg-1;mapGo(mapLeg-1);}else if(mapLeg<0)mapGo(lastLeg);};
 $('mnext').onclick=()=>{if(mapLeg<15&&mapLeg>=0){lastLeg=mapLeg+1;mapGo(mapLeg+1);}else if(mapLeg<0)mapGo(lastLeg);};
 $('mworld').onclick=()=>{if(mapLeg<0)mapGo(lastLeg);else{lastLeg=mapLeg;mapGo(-1);}};
+function statsText(){
+  const rows=[['Stop','City','Type','Goal','Time','Plays','Wins','1st win try','Avg score','Best','Avg score/goal','Avg sec left (wins)']];
+  LEVELS.forEach((Lv,i)=>{const h=hist[i];if(!h)return;
+    const type=Lv.ch?('challenge:'+Lv.ch):Lv.need&&Lv.need.idol?'idol':Object.keys(Lv.need||{}).join('+')||'score';
+    rows.push([i+1,Lv.name,type,Lv.goal||'-',Lv.time,h.plays,h.wins,h.first||'-',Math.round(h.sum/h.plays),h.best,Lv.goal>0?(h.sum/h.plays/Lv.goal).toFixed(2):'-',h.wins?Math.round(h.leftSum/h.wins):'-']);});
+  return rows;
+}
+function showStats(){
+  const rows=statsText();
+  let h='<h1>Level Stats</h1><p style="font-size:13px">Your record for every city you\'ve played (kept even if you reset progress). Rows in gold look too easy: you averaged at least 1.5x the score goal, or won with half the clock left.</p>';
+  if(rows.length<2)h+='<p>No cities played yet.</p>';
+  else{
+    h+='<div class="stwrap"><table class="st"><tr>'+['#','City','Goal','Plays','Wins','1st win','Avg','Best','Avg/goal','Sec left'].map(x=>'<th>'+x+'</th>').join('')+'</tr>';
+    for(const r of rows.slice(1)){
+      const Lv=LEVELS[r[0]-1],easy=(r[10]!=='-'&&+r[10]>=1.5)||(r[11]!=='-'&&r[11]>=Lv.time*0.5),hard=r[6]===0&&r[5]>=3;
+      h+='<tr class="'+(easy?'easy':hard?'hard':'')+'"><td>'+r[0]+'</td><td>'+r[1]+(Lv.ch?' *':'')+'</td><td>'+r[3]+'</td><td>'+r[5]+'</td><td>'+r[6]+'</td><td>'+r[7]+'</td><td>'+r[8]+'</td><td>'+r[9]+'</td><td>'+r[10]+'</td><td>'+r[11]+'</td></tr>';
+    }
+    h+='</table></div><p style="font-size:12px">* special challenge. Red rows: 3+ plays without a win.</p>';
+  }
+  h+='<div class="btns"><button class="gold" id="bStCopy">Copy stats</button><button id="bStClose">Back to map</button><button id="bStClear">Clear stats</button></div><textarea id="stTxt" readonly hidden></textarea>';
+  showPanel(h);
+  $('bStClose').onclick=()=>{$('overlay').hidden=true;};
+  $('bStCopy').onclick=()=>{const t=statsText().map(r=>r.join('\t')).join('\n');const ta=$('stTxt');ta.hidden=false;ta.value=t;ta.select();
+    try{navigator.clipboard.writeText(t).then(()=>toast('Stats copied - paste them in the chat'),()=>toast('Select the text below and copy it'));}catch(e){toast('Select the text below and copy it');}};
+  $('bStClear').onclick=()=>{showPanel('<h1>Clear Stats?</h1><p>This erases your play history for every city. Progress is not affected.</p><div class="btns"><button class="gold" id="bCNo">Keep them</button><button id="bCYes">Clear stats</button></div>');
+    $('bCNo').onclick=showStats;$('bCYes').onclick=()=>{hist={};saveHist();showStats();};};
+}
+$('mstats').onclick=showStats;
 $('mreset').onclick=()=>{
   showPanel('<h1>Start Over?</h1><p>This erases all your stars, coins, passports, travel goods, idol pieces and your Extra Day, and sends you back to London. It can\'t be undone.</p><div class="btns"><button id="bRstNo" class="gold">Keep my progress</button><button id="bRstYes">Yes, reset everything</button></div>');
   $('bRstNo').onclick=()=>{$('overlay').hidden=true;};
