@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Temple of the Sun</title>
-<meta name="claude:search" content="Temple of the Sun is a timed match-3 puzzle game in the style of Legend of Montezuma. Swap Aztec gem tiles to hit a score goal before the clock runs out, break ice, chains and boulders, collect coins and spend them in a shop on upgradeable totems and power-ups. Fifteen levels, touch and mouse controls, dark stone-temple look.">
+<title>Around the World in 80 Matches</title>
+<meta name="claude:search" content="Around the World in 80 Matches is a timed match-3 puzzle journey in the spirit of Legend of Montezuma and Around the World in 80 Days. Travel city to city on a vintage world map, match gems to beat each city's goals, break ice, chains, boulders and vines, rescue idol pieces, and spend coins at illustrated city markets on magic passports and travel goods. Eighty cities, touch and mouse controls.">
 <style>
 :root{--gold:#f2c14e;--ink:#e9e2cf}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -18,6 +18,7 @@ button.gold{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-col
 </style>
 </head>
 <body>
+<div id="bg"></div>
 <style>
 #hud{padding:8px 12px 4px;max-width:1100px;width:100%;margin:0 auto}
 .row{display:flex;align-items:center;gap:8px}
@@ -40,8 +41,8 @@ button.gold{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-col
 </style>
 <header id="hud">
   <div class="row top">
-    <button id="bMenu">Levels</button>
-    <div id="lvl">Level 1</div>
+    <button id="bMenu">Map</button>
+    <div id="lvl"></div>
     <div class="row"><button id="bHint">Hint</button><button id="bSnd">Sound: on</button></div>
   </div>
   <div class="row">
@@ -138,12 +139,41 @@ canvas{touch-action:none;display:block}
 .shoprow .si .tier{color:var(--gold);letter-spacing:2px}
 .shoprow .sb{display:flex;flex-direction:column;gap:5px}
 .shoprow .sb button{padding:5px 10px;font-size:13px;white-space:nowrap}
+#bg{position:fixed;inset:0;z-index:-1;pointer-events:none;transition:opacity .6s}
+#bg svg{width:100%;height:100%;display:block}
+#bg.dim{opacity:.42;filter:saturate(.85)}
+#bg.full{opacity:1}
+body{background:transparent!important}
+html{background:radial-gradient(ellipse at 50% 0%,#1f3a38 0%,#0f1d1f 55%,#080e10 100%) fixed #0c1416}
+body.inmarket #hud,body.inmarket #stage{visibility:hidden}
+#overlay.mk{background:linear-gradient(90deg,rgba(5,10,11,0) 40%,rgba(5,10,11,.35));justify-content:flex-end;align-items:stretch}
+#overlay.mk .panel{background:linear-gradient(rgba(34,48,47,.94),rgba(20,29,31,.94));max-width:460px}
+@media (max-aspect-ratio:1/1){#overlay.mk{align-items:flex-end;justify-content:center;background:linear-gradient(rgba(5,10,11,0) 30%,rgba(5,10,11,.35))}#overlay.mk .panel{max-height:60vh;max-width:560px}}
+.leg{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#cdbb7a;margin-bottom:2px}
+.blurb{font-style:italic;color:#e3d7b6!important}
+.shoprow.dim{opacity:.5}
+.shoprow.spec{border-color:#e7b437;background:#1d1a0b}
+.best{color:#9fc7a8}
+#map{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:#1a140c;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#map[hidden]{display:none}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(#3a2a16,#24190c);border-bottom:2px solid #8a6a35;flex-wrap:wrap}
+.mlogo{font-size:20px;color:var(--gold);letter-spacing:.06em;text-shadow:0 2px 0 #000a}
+#mtitle{font-size:13px;color:#e3d7b6;letter-spacing:.1em;text-transform:uppercase}
+#msvg{flex:1;min-height:0;width:100%;display:block;touch-action:manipulation}
+#msvg .city:hover circle,#msvg .city:hover rect{filter:brightness(1.15)}
+.mfoot{display:flex;gap:8px;justify-content:center;padding:8px;background:linear-gradient(#24190c,#3a2a16);border-top:2px solid #8a6a35;flex-wrap:wrap}
 #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#000b;color:var(--gold);padding:10px 18px;border-radius:12px;font-size:18px;letter-spacing:.06em;pointer-events:none;opacity:0;transition:opacity .3s;z-index:20;border:1px solid #8a7a45;white-space:nowrap}
 #toast.on{opacity:1}
 </style>
+<div id="map" hidden>
+  <div class="mhead"><div class="mt"><div class="mlogo">Around the World in 80 Matches</div><div id="mtitle"></div></div><div class="row"><span class="chip" id="mcoins"></span><span class="chip" id="midol"></span><button id="msnd">Sound: on</button></div></div>
+  <svg id="msvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button></div>
+</div>
 <div id="toast"></div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
 
+<script src="land.js"></script>
 <script>
 /*ENGINE_START*/
 const N=8, NT=6, POP_T=0.2, GRAV=70, COMBO_WIN=0.9, STONE=-3, IDOL=-4;
@@ -303,10 +333,10 @@ function markClear(G,cleared,spawns){
 }
 
 function scoreClear(G,res,spawns,fx,chainColors){
-  if(G.time-G.lastClear<COMBO_WIN)G.combo++;else G.combo=1;
+  if(G.time-G.lastClear<(G.comboWin||COMBO_WIN))G.combo++;else G.combo=1;
   G.lastClear=G.time;
   const mc=Math.min(G.combo,9);
-  const points=Math.round(((res.removed.length*10+spawns.length*40+res.cracked.length*20)*(1+0.5*(mc-1))+res.goldCleared*30)*(G.mult||1));
+  const points=Math.round(((res.removed.length*10+spawns.length*40+res.cracked.length*20)*(1+0.5*(mc-1))+res.goldCleared*(G.goldVal||30))*(G.mult||1));
   G.score+=points;
   G.events.push({type:'clear',removed:res.removed,cracked:res.cracked,spawns,combo:G.combo,points,goldCleared:res.goldCleared,coins:res.coins,defused:res.defused,byColor:res.byColor,fx,chain:chainColors});
 }
@@ -539,68 +569,179 @@ function needStatus(G,L){
 }
 function levelWon(G,L){return G.score>=L.goal&&needStatus(G,L).every(x=>x.done);}
 
-const LEVELS=[
- {time:60,goal:2600,colors:5,p:["........","........","..####..","..####..","..####..","........","........","........"],
-  intro:'Match 3 or more gems to reach the score goal before time runs out. Gems on golden tiles are worth extra. Tip: buy the Rain totem in the Shop, then match blue twice in a row to make it fire.'},
- {time:60,goal:3000,colors:5,p:["........","........","........","########","########","........","........","........"],
-  intro:'Some gems carry a gold coin. Every coin you collect boosts all your points for the rest of the level by 2% (the Treasure badge, up to +50%), and you keep the coins to spend in the Shop.',introIcon:'coin'},
- {time:65,goal:2400,colors:5,need:{ice:1},p:["........","........","........","...##...","...##...","........","........","........"],
-  o:["........","........","..iiii..","..i..i..","..i..i..","..iiii..","........","........"],
-  intro:'Frozen gems can\'t be swapped or matched. Make a match next to one, or blast it, to crack the ice. Break all the ice to win.',introIcon:'ice'},
- {time:70,goal:2600,colors:5,need:{ice:1},p:["#......#","........","........","........","........","........","........","#......#"],
-  o:["........",".i....i.","..I..I..","...II...","...II...","..I..I..",".i....i.","........"],
-  intro:'Thick ice takes two hits.',introIcon:'ice2'},
- {time:65,goal:2400,need:{color:[2,24]},p:["#......#",".#....#.","..#..#..","...##...","...##...","..#..#..",".#....#.","#......#"],
-  intro:'Some temples ask for a tribute: collect the gems shown in the goal as well as reaching the score.',introIcon:'red'},
- {time:80,goal:2200,need:{chain:1},p:["........","........","........","........","........","........","........","........"],
-  o:["........",".c....c.",".cc..cc.","........","........",".cc..cc.",".c....c.","........"],
-  intro:'Chained gems can\'t be moved, but they can still be matched where they sit. Matching or blasting one breaks its chain.',introIcon:'chain'},
- {time:70,goal:2000,need:{stone:1},p:["........","........","........","........","........","........","########","########"],
-  o:["........","...ss...","........","s......s","........","........","..s..s..","........"],
-  intro:'Boulders sink to the bottom and can\'t be matched. Make a match next to one, or blast it, to smash it.',introIcon:'stone'},
- {time:75,goal:2700,need:{ice:1,chain:1},p:["...##...","..####..",".######.","########","########",".######.","..####..","...##..."],
-  o:["i......i","........","..i..i..","...cc...","...cc...","..i..i..","........","i......i"]},
- {time:75,goal:3100,need:{color:[1,30]},p:["###..###","###..###","###..###","........","........","###..###","###..###","###..###"]},
- {time:80,goal:2900,need:{stone:1,ice:1},p:["........","........","........","...##...","...##...","........","........","........"],
-  o:["s.s..s.s","........",".iiiiii.","........","........",".iiiiii.","........","s.s..s.s"]},
- {time:85,goal:3200,need:{ice:1},p:["........","........","..####..","..####..","..####..","..####..","........","........"],
-  o:["........",".IiiiiI.",".i....i.",".i....i.",".i....i.",".i....i.",".IiiiiI.","........"]},
- {time:80,goal:3400,need:{chain:1,stone:1,color:[3,28]},p:["........","........","........","########","########","........","........","........"],
-  o:["..s..s..","........","cc....cc","........","........","........","........","..s..s.."]},
- {time:80,goal:4300,p:["#.#.#.#.",".#.#.#.#","#.#.#.#.",".#.#.#.#","#.#.#.#.",".#.#.#.#","#.#.#.#.",".#.#.#.#"],
-  intro:'A pure score rush. Chain colours, build combos and let your totems loose.'},
- {time:90,goal:3800,need:{ice:1,chain:1,stone:1},p:["...##...","...##...","...##...","########","########","...##...","...##...","...##..."],
-  o:["s..cc..s",".i....i.","..i..i..","........","........","..i..i..",".i....i.","s..cc..s"]},
- {time:90,goal:5200,need:{ice:1},p:["########","########","########","########","########","########","########","########"],
-  o:["IiiiiiiI","i......i","i......i","i......i","i......i","i......i","i......i","IiiiiiiI"],
-  intro:'The inner sanctum. Shatter the frozen wall and claim the temple\'s gold.'},
- {world:2,time:75,goal:2600,vine:6,need:{vine:1},p:["........","........","...##...","..####..","..####..","...##...","........","........"],
-  o:["........","........","...vv...","..v..v..","..v..v..","...vv...","........","........"],
-  intro:'Welcome to the Jungle Temple. Vines tangle gems so they can\'t be moved or matched, and every few seconds they creep onto a neighbouring gem. Make matches next to them, or blast them, to cut them away. Clear every vine to stop the spread.',introIcon:'vine'},
- {world:2,time:75,goal:3000,fuse:9,fuseLen:12,p:["#......#","#......#","........","........","........","........","#......#","#......#"],
-  intro:'Fuse gems! A burning fuse appears on a gem every few seconds. Clear it before its countdown ends to defuse it for +1 second. If it blows, you lose 5 seconds.',introIcon:'fuse'},
- {world:2,time:70,goal:0,need:{idol:1},idol:1,p:["........","........","........","........","........","........","........","........"],
-  o:["...D....","........","........","........","........","...i....","........","........"],
-  intro:'A piece of the ancient Golden Idol! It can\'t be matched or moved, but it sinks as you clear gems beneath it. Bring it down to the bottom row to rescue it. No score goal here: just beat the clock.',introIcon:'idol'},
- {world:2,time:85,goal:3000,vine:6,need:{vine:1,ice:1},p:["........","........","........","########","########","........","........","........"],
-  o:["v......v",".i....i.","..i..i..","........","........","..i..i..",".i....i.","v......v"]},
- {world:2,time:80,goal:3200,fuse:9,fuseLen:12,need:{chain:1,color:[2,28]},p:["...##...","..####..","........","........","........","........","..####..","...##..."],
-  o:["........",".c....c.","........","...cc...","...cc...","........",".c....c.","........"]},
- {world:2,time:80,goal:0,vine:5,need:{idol:1},idol:2,p:["........","........","........","........","........","........","........","........"],
-  o:["....D...","........","...v.v..","........","....s...","...v.v..","........","....i..."],
-  intro:'The second idol piece is wrapped in jungle. Keep the vines in check while you bring it down.'},
- {world:2,time:85,goal:4400,vine:7,p:["########","#......#","#.####.#","#.#..#.#","#.#..#.#","#.####.#","#......#","########"],
-  o:["........","........","........","...vv...","...vv...","........","........","........"],
-  intro:'A treasure vault overgrown with vines. Score big, and don\'t let the jungle swallow the board.'},
- {world:2,time:85,goal:3300,fuse:8,fuseLen:12,need:{stone:1},p:["........","........","..####..","..####..","..####..","..####..","........","........"],
-  o:["s......s","........","...ss...","........","........","...ss...","........","s......s"]},
- {world:2,time:80,goal:0,fuse:10,fuseLen:12,need:{idol:1},idol:3,p:["........","........","........","........","........","........","........","........"],
-  o:["..D.....","........","..s.....","........","..I.....","........","..s.....","........"],
-  intro:'The third piece rests on a pillar of stone and ice. Smash through it, and watch the fuses!'},
- {world:2,time:95,goal:0,vine:6,fuse:11,fuseLen:12,need:{idol:1},idol:4,p:["........","........","........","........","........","........","........","........"],
-  o:["....D...","...v.v..","....I...","....s...","...v.v..","....I...","....s...","....I..."],
-  intro:'The heart of the Jungle Temple. The final idol piece is buried deep under ice and stone, the vines are spreading and fuses are burning. Bring it home!'}
+/* ---------- the journey: 80 cities, 16 legs, a market every 5th city ---------- */
+const LEGS=['Britain & France','The Alps & Italy','Greece & Turkey','Egypt','Arabia','India & Nepal','Southeast Asia','China','Korea & Japan','The Pacific Islands','The South Pacific','The Andes & Amazon','Central America','The American West','Across America','The Atlantic & Home'];
+const CITIES=[
+ ['London',-0.13,51.5,'c5,basic','A wager at your gentlemen\'s club: around the world in 80 stops!'],
+ ['Oxford',-1.26,51.75,'c5,coins','Dreaming spires and old libraries full of maps.'],
+ ['Dover',1.31,51.13,'c5,gold','The white cliffs glow as the ferry boards.'],
+ ['Calais',1.86,50.95,'c5,color','A crowded harbour and the first taste of France.'],
+ ['Paris',2.35,48.86,'gold','Cafes, painters and the grandest market in France.'],
+ ['Geneva',6.14,46.2,'ice','The lake has frozen at its edges.'],
+ ['Zermatt',7.75,46.02,'ice2','Deep snow below the great peak.'],
+ ['Lake Como',9.26,46.0,'ice,color','Glittering villas on a cold, clear morning.'],
+ ['Venice',12.33,45.44,'chain','Boats are chained up along every canal.'],
+ ['Rome',12.5,41.9,'chain,gold','All roads lead here, and so does the market.'],
+ ['Amalfi',14.6,40.63,'chain,color','Lemon groves cling to the cliffs.'],
+ ['Athens',23.73,37.98,'stone','Ancient ruins scatter boulders everywhere.'],
+ ['Santorini',25.43,36.39,'stone,chain','White houses and blue domes above the sea.'],
+ ['Ephesus',27.34,37.94,'stone,gold','A lost city of marble columns.'],
+ ['Istanbul',28.98,41.01,'chain,stone,color','Where two continents meet: the Grand Bazaar awaits.'],
+ ['Alexandria',29.92,31.2,'stone,color','The great harbour of the ancient world.'],
+ ['Giza',31.13,29.98,'stone,gold','The pyramids rise out of the sand.'],
+ ['Luxor',32.64,25.69,'stone,chain','Temples of giants along the Nile.'],
+ ['Aswan',32.9,24.09,'stone,color','Feluccas drift past granite islands.'],
+ ['Cairo',31.24,30.04,'rush','A city of a thousand minarets and a famous bazaar.'],
+ ['Petra',35.44,30.33,'stone,chain','A rose-red city carved from the rock.'],
+ ['Wadi Rum',35.42,29.58,'stone','Red sand and towering stone.'],
+ ['Muscat',58.4,23.6,'chain,color','Forts guard a sparkling harbour.'],
+ ['Socotra',53.8,12.5,'stone,gold','An island of strange umbrella-shaped trees.'],
+ ['Mumbai',72.88,19.08,'rush,chain','A grand arch on the sea, and a market full of kites.'],
+ ['Jaipur',75.79,26.91,'chain,color','The pink city of palaces.'],
+ ['Agra',78.0,27.18,'chain,stone,gold','White marble and gardens of light.'],
+ ['Varanasi',83.0,25.32,'color,chain','Lamps float on the river at dusk.'],
+ ['Darjeeling',88.26,27.04,'ice,stone','Tea gardens on frosty hillsides.'],
+ ['Kathmandu',85.32,27.72,'ice2,stone','Gateway to the roof of the world.'],
+ ['Sundarbans',89.18,21.95,'vine','A tangled mangrove jungle.'],
+ ['Mandalay',96.08,21.97,'vine,chain','Golden spires above the river.'],
+ ['Chiang Mai',98.98,18.79,'vine,color','Lanterns drift into the night sky.'],
+ ['Angkor Wat',103.87,13.41,'idol','A temple swallowed by the jungle... and a piece of a Golden Idol!'],
+ ['Bangkok',100.5,13.75,'vine,rush','Boats piled with fruit in the floating market.'],
+ ['Ha Long Bay',107.18,20.91,'vine,stone','Limestone towers rise from emerald water.'],
+ ['Hong Kong',114.17,22.32,'fuse','Fireworks light up the harbour!'],
+ ['Guilin',110.29,25.27,'stone,vine','Misty peaks along the Li River.'],
+ ['Xi\'an',108.94,34.34,'idol,stone','An army of clay soldiers guards another idol piece.'],
+ ['Beijing',116.4,39.9,'fuse,chain','Red lanterns glow over the night market.'],
+ ['Seoul',126.98,37.57,'fuse,color','Palaces and neon side by side.'],
+ ['Osaka',135.5,34.69,'fuse,chain','The nation\'s kitchen, sizzling with street food.'],
+ ['Kyoto',135.77,35.01,'vine,chain','Bamboo groves and quiet temples.'],
+ ['Mount Fuji',138.73,35.36,'ice,stone','Snow on the sacred mountain.'],
+ ['Tokyo',139.69,35.69,'fuse,rush','Neon signs and cherry blossoms.'],
+ ['Guam',144.79,13.44,'color,gold','A warm island stop to catch your breath.'],
+ ['Midway',-177.37,28.2,'rush','A tiny atoll in the middle of the ocean.'],
+ ['Kauai',-159.5,22.05,'vine','Jungle cliffs and waterfalls.'],
+ ['Maui',-156.33,20.8,'fuse,stone','A volcano rumbles nearby!'],
+ ['Honolulu',-157.86,21.31,'rush,coins','Surf, sunsets and a lively island market.'],
+ ['Tahiti',-149.43,-17.65,'vine,color','Turquoise lagoons and black sand.'],
+ ['Easter Island',-109.35,-27.11,'stone','Giant stone heads watch the sea.'],
+ ['Galapagos',-90.5,-0.8,'vine,chain','Giant tortoises amble past.'],
+ ['Lima',-77.04,-12.05,'color,chain','Cliffs above the Pacific.'],
+ ['Cusco',-71.97,-13.53,'stone,ice','High in the Andes, the market is full of colour.'],
+ ['Machu Picchu',-72.55,-13.16,'idol,ice','A city in the clouds hides the third idol piece.'],
+ ['Lake Titicaca',-69.33,-15.84,'ice,color','The highest great lake on Earth.'],
+ ['Amazon',-62.0,-3.5,'vine','The largest rainforest in the world.'],
+ ['Iguazu Falls',-54.44,-25.69,'chain,vine','Thundering waterfalls and rainbows.'],
+ ['Rio de Janeiro',-43.17,-22.91,'rush,fuse','Carnival! Music, confetti and fireworks.'],
+ ['Cartagena',-75.48,10.39,'chain,color','Colourful walls of an old port city.'],
+ ['Panama Canal',-79.9,9.1,'chain','Ships waiting in the great locks.'],
+ ['Tikal',-89.62,17.22,'vine,stone','Pyramids rise above the rainforest canopy.'],
+ ['Chichen Itza',-88.57,20.68,'idol,vine','The great pyramid guards the final idol piece.'],
+ ['Mexico City',-99.13,19.43,'fuse,chain,rush','A city built on a lake, with a fiesta market.'],
+ ['Grand Canyon',-112.11,36.1,'stone','A canyon a mile deep.'],
+ ['Las Vegas',-115.14,36.17,'rush,fuse,gold','Bright lights in the desert.'],
+ ['Death Valley',-116.82,36.5,'stone,color','The hottest place on Earth.'],
+ ['Yosemite',-119.54,37.87,'ice,stone','Granite cliffs and icy waterfalls.'],
+ ['San Francisco',-122.42,37.77,'gold,chain','A golden bridge in the fog, and gold rush treasure.'],
+ ['Yellowstone',-110.59,44.43,'fuse,stone','Geysers erupt without warning!'],
+ ['Rocky Mountains',-105.68,40.34,'ice2,stone','A snowy train ride through the peaks.'],
+ ['Chicago',-87.63,41.88,'chain,fuse','Railroads meet at the windy city.'],
+ ['Niagara Falls',-79.07,43.08,'ice,chain','The falls are frozen at the edges.'],
+ ['New York',-74.0,40.71,'rush,ice,chain','Skyscrapers and the last big market of the trip.'],
+ ['Newfoundland',-55.7,48.9,'ice','Icebergs drift past the ship.'],
+ ['Reykjavik',-21.9,64.15,'ice2,fuse','Ice and fire: glaciers and volcanoes.'],
+ ['Edinburgh',-3.19,55.95,'stone,chain','A castle on an ancient volcano.'],
+ ['Liverpool',-2.98,53.41,'chain,color,fuse','The docks are bustling. Nearly home!'],
+ ['London',-0.13,51.5,'ice,chain,stone,vine','The final stretch to win the wager!']
 ];
+const MARKETS={4:'paris',9:'rome',14:'istanbul',19:'cairo',24:'mumbai',29:'kathmandu',34:'bangkok',39:'beijing',44:'tokyo',49:'honolulu',54:'cusco',59:'rio',64:'mexico',69:'sanfrancisco',74:'newyork'};
+const INTRO={
+ basic:['Swap neighbouring gems to match 3 or more and reach the score goal before the clock runs out. Gems on golden tiles are worth extra. Match your passport\'s colour twice in a row to unleash its magic!',null],
+ coins:['Some gems carry a gold coin. Every coin you collect boosts your points for the rest of the city by 2% (the Treasure badge), and you keep the coins to spend at markets. The first market is in Paris!','coin'],
+ color:['Some cities ask for a tribute: collect the gems shown in the goal as well as reaching the score.','red'],
+ ice:['Frozen gems can\'t be swapped or matched. Make a match next to one, or blast it, to crack the ice. Break all the ice to win.','ice'],
+ ice2:['Thick ice takes two hits.','ice2'],
+ chain:['Chained gems can\'t be moved, but they can still be matched where they sit. Matching or blasting one breaks its chain.','chain'],
+ stone:['Boulders sink to the bottom and can\'t be matched. Make a match next to one, or blast it, to smash it.','stone'],
+ vine:['Vines tangle gems so they can\'t be moved or matched, and every few seconds they creep onto a neighbouring gem. Make matches next to them, or blast them, to cut them away.','vine'],
+ idol:['A piece of an ancient Golden Idol! It can\'t be matched or moved, but it sinks as you clear gems beneath it. Bring it to the bottom row to rescue it. No score goal here: just beat the clock.','idol'],
+ fuse:['Fireworks! A burning fuse appears on a gem every few seconds. Clear it before its countdown ends to defuse it for +1 second. If it blows, you lose 5 seconds.','fuse'],
+ rush:['A pure score rush. Chain colours, build combos and let your passports loose.',null]
+};
+const MASKS=[
+ ["........",".######.",".#....#.",".#....#.",".#....#.",".#....#.",".######.","........"],
+ ["########","#......#","#......#","#......#","#......#","#......#","#......#","########"],
+ ["##....##","##....##","........","........","........","........","##....##","##....##"],
+ ["#......#",".#....#.","..#..#..","...##...","...##...","..#..#..",".#....#.","#......#"],
+ ["........","........","########","........","........","########","........","........"],
+ [".#....#.",".#....#.",".#....#.",".#....#.",".#....#.",".#....#.",".#....#.",".#....#."],
+ ["........","........","..####..","..####..","..####..","..####..","........","........"],
+ ["........",".#.##.#.","........",".#.##.#.","........",".#.##.#.","........","........"],
+ ["...##...","...##...","...##...","########","########","...##...","...##...","...##..."],
+ ["........","..#..#..","..#..#..","..#..#..","..#..#..","..#..#..","..#..#..","........"],
+ ["...##...","..#..#..",".#....#.","#......#","#......#",".#....#.","..#..#..","...##..."],
+ ["#.#..#.#","........","#.#..#.#","........","........","#.#..#.#","........","#.#..#.#"]
+];
+const GOLDS=[
+ ["........","........","..####..","..####..","..####..","........","........","........"],
+ ["........","........","........","########","########","........","........","........"],
+ ["#......#",".#....#.","..#..#..","...##...","...##...","..#..#..",".#....#.","#......#"],
+ ["...##...","..####..",".######.","########","########",".######.","..####..","...##..."],
+ ["###..###","###..###","###..###","........","........","###..###","###..###","###..###"],
+ ["#.#.#.#.",".#.#.#.#","#.#.#.#.",".#.#.#.#","#.#.#.#.",".#.#.#.#","#.#.#.#.",".#.#.#.#"],
+ ["........","........","........","...##...","...##...","........","........","........"],
+ ["########","#......#","#.####.#","#.#..#.#","#.#..#.#","#.####.#","#......#","########"]
+];
+function seeded(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function buildLevels(){
+  const seen={},out=[];let idolN=0;
+  CITIES.forEach((cty,i)=>{
+    const [name,lon,lat,spec,blurb]=cty;
+    const tk=spec.split(','),has=k=>tk.includes(k);
+    const rng=seeded(i*7919+13),d=i/79;
+    const pick=a=>a[Math.floor(rng()*a.length)];
+    const o=[];for(let r=0;r<8;r++)o.push('........'.split(''));
+    const place=(n,ch)=>{
+      const m=pick(MASKS),cand=[];
+      for(let r=0;r<8;r++)for(let c=0;c<4;c++)if(m[r][c]==='#'&&o[r][c]==='.'&&o[r][7-c]==='.')cand.push([r,c]);
+      for(let k=cand.length-1;k>0;k--){const j=Math.floor(rng()*(k+1));[cand[k],cand[j]]=[cand[j],cand[k]];}
+      let placed=0;
+      for(const [r,c] of cand){if(placed>=n)break;const ch2=typeof ch==='function'?ch():ch;o[r][c]=ch2;o[r][7-c]=typeof ch==='function'?ch():ch;placed+=2;}
+    };
+    const L={city:i,name,lon,lat,leg:Math.floor(i/5),blurb,colors:has('c5')?5:6,need:{},p:pick(GOLDS)};
+    const idol=has('idol');
+    if(idol){
+      idolN++;L.idol=idolN;
+      const ic=2+Math.floor(rng()*4);
+      o[0][ic]='D';
+      const stack=idolN===1?['.','.','.','.','i','.','.']:idolN===2?['.','s','.','i','.','s','.']:idolN===3?['.','I','.','s','.','I','.']:['I','s','.','I','s','.','I'];
+      for(let r=1;r<8;r++)if(stack[r-1]!=='.')o[r][ic]=stack[r-1];
+      L.need.idol=1;L.p=GOLDS[6];
+    }
+    if(has('ice')||has('ice2')){const n=(idol?4:8)+Math.round(8*d);const thick=has('ice2')?0.55:0.25*d;place(n,()=>rng()<thick?'I':'i');if(!idol)L.need.ice=1;}
+    if(has('chain')){place(6+Math.round(8*d),'c');if(!idol)L.need.chain=1;}
+    if(has('stone')){place(4+Math.round(6*d),'s');if(!idol)L.need.stone=1;}
+    if(has('vine')){place(4+Math.round(5*d),'v');L.vine=+(7-2*d).toFixed(1);if(!idol&&!has('rush'))L.need.vine=1;}
+    if(has('fuse')){L.fuse=+(10-2.5*d).toFixed(1);L.fuseLen=Math.max(10,Math.round(12-2*d));}
+    if(has('rush')){L.need={};L.p=pick([GOLDS[3],GOLDS[4],GOLDS[5],GOLDS[7]]);}
+    if(has('color')){const t=Math.floor(rng()*L.colors);L.need.color=[t,20+Math.round(16*d)];}
+    if(has('gold'))L.p=pick([GOLDS[3],GOLDS[4],GOLDS[7]]);
+    if(o.some(r=>r.some(ch=>ch!=='.')))L.o=o.map(r=>r.join(''));
+    const nNeeds=Object.keys(L.need).filter(k=>k!=='idol').length;
+    L.time=60+Math.round(d*30/5)*5+(idol?15:0)+nNeeds*5;
+    if(idol)L.goal=0;
+    else{
+      let rate=has('rush')?44+12*d:34+16*d;
+      if(L.colors===5)rate*=1.45;
+      if(nNeeds>=1)rate*=0.8;if(nNeeds>=2)rate*=0.9;
+      L.goal=Math.round(L.time*rate/100)*100;
+    }
+    for(const k of ['basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
+    if(MARKETS[i])L.market=MARKETS[i];
+    out.push(L);
+  });
+  return out;
+}
+const LEVELS=buildLevels();
 /*ENGINE_END*/
 
 /* ---------- game / rendering ---------- */
@@ -616,20 +757,40 @@ const COL=[
 ];
 const CNAME=['green','blue','red','purple','orange','white'];
 const TOTEMS=[
- {id:'serpent',name:'Serpent',color:0,at:2,fx:['Lightning strikes 2 gems','Lightning strikes 4 gems','Lightning strikes 6 gems'],best:'ice and boulder levels: lightning cracks whatever it hits'},
- {id:'rain',name:'Rain',color:1,at:0,fx:['+2 seconds','+3 seconds','+5 seconds'],best:'any level: extra time always helps'},
- {id:'jaguar',name:'Jaguar',color:2,at:3,fx:['Creates a line blaster','Creates a bomb','Creates 2 bombs'],best:'score goals and chains: blasters and bombs clear big areas'},
- {id:'moon',name:'Moon',color:3,at:7,fx:['1.5x points for 5 sec','1.5x points for 8 sec','2x points for 8 sec'],best:'big score goals: stack it with combos'},
- {id:'eagle',name:'Eagle',color:4,at:5,fx:['Clears half a row','Clears a whole row','Clears a row and a column'],best:'chains and ice: sweeps a whole line'},
- {id:'skull',name:'Skull',color:5,at:4,fx:['Turns 3 gems into gold-carrying gems of one colour','Turns 5 gems into gold-carrying gems','Turns 7 gems into gold-carrying gems'],best:'coins and your Treasure bonus: every gem it turns carries a coin and lines up for easy matches'}
+ {id:'rain',name:'British Passport',power:'Thames Tide',color:1,mk:0,fx:['+3 seconds','+5 seconds','+7 seconds'],best:'any city: extra time always helps'},
+ {id:'skull',name:'French Passport',power:'Painter\'s Palette',color:5,mk:1,fx:['Repaints 3 gems into your other passports\' colours','Repaints 5 gems','Repaints 8 gems'],best:'keeping streaks alive: it repaints gems into the colour of another passport you carry, right where they line up'},
+ {id:'jaguar',name:'Italian Passport',power:'Vesuvius',color:2,mk:2,fx:['Erupts a line blaster','Erupts a bomb','Erupts 2 bombs'],best:'score goals and chains: blasters and bombs clear big areas'},
+ {id:'moon',name:'Turkish Passport',power:'Crescent Moon',color:3,mk:3,fx:['1.5x points for 8 sec','2x points for 8 sec','2x points for 12 sec'],best:'big score goals: stack it with combos and Treasure'},
+ {id:'eagle',name:'Egyptian Passport',power:'Sandstorm',color:4,mk:4,fx:['Sweeps a whole row','Sweeps a row and a column','Sweeps two crosses'],best:'chains, ice and idols: sweeps whole lines'},
+ {id:'serpent',name:'Indian Passport',power:'Monsoon Lightning',color:0,mk:5,fx:['3 lightning strikes, obstacles first','5 strikes','8 strikes'],best:'ice, boulders, vines and idols: the lightning aims at obstacles first'}
 ];
 const PRICE={unlock:40,up:[0,90,180],slot:[0,120,250],hammer:20,glass:25};
-const GATE={up:[0,5,10],slot:[0,5,10]};
+const GATE={up:[0,3,7],slot:[0,2,6]};
+const MARKET_INFO={
+ paris:{city:'Paris',title:'The Paris Market',tag:'Painters, perfume and pastries on Montmartre'},
+ rome:{city:'Rome',title:'The Roman Forum Market',tag:'Under the shadow of the Colosseum'},
+ istanbul:{city:'Istanbul',title:'The Grand Bazaar',tag:'Lamps, carpets and spice by the thousand'},
+ cairo:{city:'Cairo',title:'The Khan of Cairo',tag:'A moonlit bazaar beside the pyramids'},
+ mumbai:{city:'Mumbai',title:'The Mumbai Kite Market',tag:'Bright kites over the Arabian Sea'},
+ kathmandu:{city:'Kathmandu',title:'The Kathmandu Square Market',tag:'Prayer bells and mountain air'},
+ bangkok:{city:'Bangkok',title:'The Floating Market',tag:'Fruit boats on the river',spec:{id:'lucky',name:'Lucky Charm',price:80,desc:'Coin gems appear far more often, for the rest of the trip.'}},
+ beijing:{city:'Beijing',title:'The Lantern Night Market',tag:'Red lanterns and sizzling woks',spec:{id:'cracker',name:'Dragon Firecracker',price:120,desc:'Start every city with a bomb already on the board.'}},
+ tokyo:{city:'Tokyo',title:'The Neon Market',tag:'Cherry blossoms under neon signs',spec:{id:'watch',name:'Pocket Watch',price:150,desc:'+5 seconds on the clock in every city.'}},
+ honolulu:{city:'Honolulu',title:'The Sunset Luau Market',tag:'Ukuleles and surf at sundown',spec:{id:'lei',name:'Lei of Fortune',price:100,desc:'Your Treasure bonus can grow to +75% instead of +50%.'}},
+ cusco:{city:'Cusco',title:'The Andean Market',tag:'Woven colours high in the mountains'},
+ rio:{city:'Rio de Janeiro',title:'The Carnival Market',tag:'Samba drums and confetti',spec:{id:'samba',name:'Samba Rhythm',price:120,desc:'Combos last longer between matches.'}},
+ mexico:{city:'Mexico City',title:'The Fiesta Market',tag:'Paper flags and pyramids',spec:{id:'sunstone',name:'Sun Stone',price:150,desc:'Each Golden Idol piece you have rescued adds 5% to all points.'}},
+ sanfrancisco:{city:'San Francisco',title:'The Gold Rush Market',tag:'Prospectors\' treasures by the bay',spec:{id:'goldpan',name:'Gold Pan',price:80,desc:'Gems on golden tiles are worth twice as much.'}},
+ newyork:{city:'New York',title:'The Harbor Market',tag:'The last big market before home'}
+};
+const marketsReached=()=>{let n=0;for(let k=1;k<=15;k++)if(prog.stars[5*k-1])n++;return n;};
 const cleared=()=>Object.keys(prog.stars).length;
+const has=id=>!!(prog.perks&&prog.perks[id]);
+const avail=t=>marketsReached()>=t.mk;
 const MAXITEM=5;
 
 let G=null,L=null,levelIdx=0,timeLeft=0,started=false,playing=false,over=false,armed=null;
-const treasure=()=>Math.min(0.5,levelCoins*0.02);
+const treasure=()=>Math.min(has('lei')?0.75:0.5,levelCoins*0.02);
 let chainColor=-1,chainN=0,chainT=0,fever=0,moonT=0,moonM=1,levelCoins=0,tot=[];
 const CHAIN_WIN=7;
 let cs=60,pad=12,dpr=1,W=0;
@@ -638,17 +799,19 @@ let parts=[],texts=[],effects=[];
 let muted=false,actx=null;
 
 function loadProg(){
-  let p=null;try{p=JSON.parse(localStorage.getItem('templeSunV3')||'null');}catch(e){}
+  let p=null;try{p=JSON.parse(localStorage.getItem('travel80V1')||'null');}catch(e){}
+  if(!p){let old=null;try{old=JSON.parse(localStorage.getItem('templeSunV3')||'null');}catch(e){}
+    p={};if(old&&typeof old==='object'){p.coins=old.coins;p.owned=old.owned;p.slots=old.slots;p.equip=old.equip;p.items=old.items;p.migrated=1;}}
   p=p&&typeof p==='object'?p:{};
-  p.stars=p.stars||{};if(typeof p.coins!=='number')p.coins=40;
-  p.owned=p.owned||{};p.slots=p.slots||1;p.equip=(p.equip||[]).filter(id=>p.owned[id]).slice(0,p.slots);
+  p.stars=p.stars||{};if(typeof p.coins!=='number')p.coins=20;p.perks=p.perks||{};p.idol=p.idol||{};
+  p.owned=p.owned||{};if(!p.owned.rain)p.owned.rain=1;p.slots=p.slots||1;if(!p.equip||!p.equip.length)p.equip=['rain'];p.equip=(p.equip||[]).filter(id=>p.owned[id]).slice(0,p.slots);
   if(p.owned&&p.owned.monkey){const tr=p.owned.monkey;p.coins+=40+(tr>=2?90:0)+(tr>=3?180:0);delete p.owned.monkey;p.refunded=1;}
   p.equip=(p.equip||[]).filter(id=>id!=='monkey');
   p.items=p.items||{};p.items.hammer=p.items.hammer||0;p.items.glass=p.items.glass||0;
   return p;
 }
 let prog=loadProg();
-const saveProg=()=>{try{localStorage.setItem('templeSunV3',JSON.stringify(prog));}catch(e){}};
+const saveProg=()=>{try{localStorage.setItem('travel80V1',JSON.stringify(prog));}catch(e){}};
 const unlocked=()=>{let n=0;while(n<LEVELS.length&&prog.stars[n])n++;return Math.min(n,LEVELS.length-1);};
 
 /* audio */
@@ -844,6 +1007,20 @@ function drawTile(tile,px,py,sc,alpha,time){
   ctx.restore();
 }
 const iconCache={};
+function passIcon(color){
+  const k='pass'+color;if(iconCache[k])return iconCache[k];
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),C=COL[color];
+  x.translate(32,32);x.rotate(-0.08);
+  const g=x.createLinearGradient(-20,-28,20,28);g.addColorStop(0,C.l);g.addColorStop(0.4,C.b);g.addColorStop(1,C.d);
+  x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.roundRect?x.roundRect(-19,-26,42,56,5):x.rect(-19,-26,42,56);x.fill();
+  x.fillStyle=g;x.beginPath();x.roundRect?x.roundRect(-22,-29,42,56,5):x.rect(-22,-29,42,56);x.fill();
+  x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=1.5;x.stroke();
+  x.fillStyle='rgba(0,0,0,.25)';x.fillRect(-22,-29,5,56);
+  x.strokeStyle='#ffe08a';x.lineWidth=1.2;x.strokeRect(-14,-23,28,44);
+  const sv=ctx;ctx=x;x.save();x.translate(0,-3);x.scale(0.62,0.62);glyph(color,12);x.fillStyle='#ffe08a';x.fill();x.lineWidth=1.5;x.strokeStyle='#7a5a10';x.stroke();x.restore();ctx=sv;
+  x.fillStyle='#ffe08a';x.fillRect(-10,13,20,2);x.fillRect(-7,17,14,1.5);
+  return iconCache[k]=c.toDataURL();
+}
 function makeIcon(t,extra){
   const k=t+'|'+JSON.stringify(extra||{});if(iconCache[k])return iconCache[k];
   const c=document.createElement('canvas');c.width=c.height=64;
@@ -867,10 +1044,10 @@ function buildSide(){
     const T=tot[i];
     const d=document.createElement('div');
     if(T){
-      d.className='totem';d.title=T.def.name+': '+T.def.fx[T.tier-1];
-      d.innerHTML='<img alt="" src="'+tIcon(T.def)+'"><div class="ti"><div class="tn">'+T.def.name+'<span>'+'&#9733;'.repeat(T.tier)+'</span></div><div class="tb"><i style="background:'+COL[T.def.color].b+'"></i></div></div>';
+      d.className='totem';d.title=T.def.name+' - '+T.def.power+': '+T.def.fx[T.tier-1];
+      d.innerHTML='<img alt="" src="'+tIcon(T.def)+'"><div class="ti"><div class="tn">'+T.def.power+'<span>'+'&#9733;'.repeat(T.tier)+'</span></div><div class="tb"><i style="background:'+COL[T.def.color].b+'"></i></div></div>';
       T.el=d;T.bar=d.querySelector('.tb i');
-    }else{d.className='totem empty';d.textContent='Empty slot';}
+    }else{d.className='totem empty';d.textContent='Empty passport slot';}
     $('totems').appendChild(d);
   }
   $('coins').innerHTML='<img alt="" src="'+ICON.coin()+'"><span id="coinN"></span>';
@@ -887,7 +1064,7 @@ function reward(n){
 }
 function hud(){
   if(!G)return;
-  setText('lvl','Level '+(levelIdx+1));
+  setText('lvl',(levelIdx+1)+'. '+L.name);
   const ts=Math.max(0,Math.ceil(timeLeft));
   setText('tm',Math.floor(ts/60)+':'+String(ts%60).padStart(2,'0'));
   $('tmw').classList.toggle('warn',timeLeft<=10&&started&&playing);
@@ -901,7 +1078,7 @@ function hud(){
     pips[i].style.borderColor=on?COL[chainColor].l:'';
   }
   const tm=n?tot.find(T=>T.def.color===chainColor):null;
-  setText('ctxt',n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.name+' fires!':'')):'Match one colour repeatedly to chain');
+  setText('ctxt',n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.power+'!':'')):'Match one colour repeatedly to chain');
   $('cbar').style.width=n?Math.max(0,(1-chainT/CHAIN_WIN))*100+'%':'0';
   const fe=$('fever');if(fever>0){fe.hidden=false;setText('fever','2x '+Math.ceil(fever)+'s');}else fe.hidden=true;
   const tr=$('treas');if(started||levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
@@ -949,25 +1126,33 @@ function giveReward(n,color){
 }
 
 let tfx=[];
-const tIcon=t=>t.id==='skull'?makeIcon(t.color,{coin:true}):makeIcon(t.color);
+const tIcon=t=>passIcon(t.color);
 const TIMG={};
 function totemImg(def){if(!TIMG[def.id]){const im=new Image();im.src=tIcon(def);TIMG[def.id]=im;}return TIMG[def.id];}
 function fireTotem(T){
   const tier=T.tier,d=T.def;T.flash=0.8;
   tfx.push({k:'tint',color:d.color,t:0,dur:0.5});
-  tfx.push({k:'banner',color:d.color,def:d,name:d.name,t:0,dur:1.15});
+  tfx.push({k:'banner',color:d.color,def:d,name:d.power,t:0,dur:1.15});
   const el=T.el;if(el){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');}
   (sfx['t_'+d.id]||sfx.totem)();
+  let idolT=null;for(const row of G.grid)for(const t of row)if(t&&t.t===IDOL&&!t.clr)idolT=t;
   switch(d.id){
     case 'serpent':{
-      const ts=pickTiles([2,4,6][tier-1],t=>t.t!==IDOL);
+      const n=[3,5,8][tier-1],pri=[],rest=[];
+      for(const row of G.grid)for(const t of row){
+        if(!t||t.clr||t.lock||t.t===IDOL)continue;
+        const under=idolT&&t.c===idolT.c&&t.r>idolT.r;
+        ((t.ice||t.vine||t.chain||t.t===STONE||under)?pri:rest).push(t);
+      }
+      const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+      const ts=sh(pri).concat(sh(rest)).slice(0,n);
       ts.forEach((t,i)=>{tfx.push({k:'bolt',x:t.x,y:t.y,t:-i*0.06,dur:0.5});burst(t.x,t.y,0,12,'#c8ffe0');});
       blastCells(G,ts.map(t=>key(t.r,t.c)));shake=Math.max(shake,7);break;
     }
     case 'rain':{
       const drops=[];for(let i=0;i<60;i++)drops.push({x:Math.random()*8,y:Math.random()*9-1,sp:7+Math.random()*5});
       tfx.push({k:'rain',drops,t:0,dur:1.3});
-      addTime([2,3,5][tier-1]);
+      addTime([3,5,7][tier-1]);
       const tw=$('tmw');tw.classList.remove('boost');void tw.offsetWidth;tw.classList.add('boost');
       break;
     }
@@ -979,31 +1164,38 @@ function fireTotem(T){
       shake=Math.max(shake,5);break;
     }
     case 'moon':{
-      moonM=tier===3?2:1.5;moonT=[5,8,8][tier-1];
+      moonM=tier===1?1.5:2;moonT=[8,8,12][tier-1];
       const stars=[];for(let i=0;i<26;i++)stars.push({x:Math.random()*8,y:Math.random()*8,ph:Math.random()*6});
       tfx.push({k:'moon',stars,t:0,dur:1.8});
       break;
     }
     case 'eagle':{
-      const r=Math.floor(Math.random()*N),c=Math.floor(Math.random()*N),ks=[];
-      if(tier===1){
-        const s0=Math.random()<0.5?0:4;for(let i=s0;i<s0+4;i++)ks.push(key(r,i));
-        tfx.push({k:'eagle',v:false,line:r,from:s0-0.8,to:s0+4.2,t:0,dur:0.5});
-      }else{
+      const ks=[],crosses=tier===3?2:1;
+      for(let k=0;k<crosses;k++){
+        let r=Math.floor(Math.random()*N),c=Math.floor(Math.random()*N);
+        if(idolT){c=idolT.c;r=Math.min(N-1,idolT.r+1+Math.floor(Math.random()*(N-1-idolT.r)));}
         for(let i=0;i<N;i++)ks.push(key(r,i));
         const ltr=Math.random()<0.5;
-        tfx.push({k:'eagle',v:false,line:r,from:ltr?-1:8,to:ltr?8:-1,t:0,dur:0.55});
-        if(tier===3){for(let i=0;i<N;i++)ks.push(key(i,c));tfx.push({k:'eagle',v:true,line:c,from:-1,to:8,t:-0.12,dur:0.55});}
+        tfx.push({k:'eagle',v:false,line:r,from:ltr?-1:8,to:ltr?8:-1,t:-k*0.2,dur:0.55});
+        if(tier>=2){for(let i=0;i<N;i++)ks.push(key(i,c));tfx.push({k:'eagle',v:true,line:c,from:-1,to:8,t:-0.12-k*0.2,dur:0.55});}
       }
       blastCells(G,ks);shake=Math.max(shake,9);break;
     }
     case 'skull':{
       const cnt=new Array(NT).fill(0);
       for(const row of G.grid)for(const t of row)if(t&&t.t>=0&&!t.clr)cnt[t.t]++;
-      const col=cnt.indexOf(Math.max(...cnt));
-      pickTiles([3,5,7][tier-1],t=>t.t>=0&&t.t!==col&&!t.sp&&!t.ice&&!t.vine&&isStable(t)).forEach((t,i)=>{
-        t.t=col;t.born=true;t.coin=true;burst(t.x,t.y,col,8);burst(t.x,t.y,-1,6,'#ffe08a');
-        tfx.push({k:'ghost',x:t.x,y:t.y,t:-i*0.07,dur:0.9});
+      const mine=tot.map(T=>T.def.color).filter(c=>c!==5&&c<NC);
+      const target=(chainColor>=0&&mine.includes(chainColor))?chainColor:mine.length?mine[Math.floor(Math.random()*mine.length)]:cnt.indexOf(Math.max(...cnt));
+      const cand=[];
+      for(const row of G.grid)for(const t of row){
+        if(!t||t.clr||t.lock||t.t<0||t.t===target||t.sp||t.ice||t.vine||!isStable(t))continue;
+        let sc=0;for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){const r=t.r+dr,c=t.c+dc;if(r>=0&&c>=0&&r<N&&c<N){const nb=G.grid[r][c];if(nb&&!nb.clr&&nb.t===target)sc++;}}
+        cand.push({t,sc:sc+Math.random()*0.6});
+      }
+      cand.sort((a,b)=>b.sc-a.sc);
+      cand.slice(0,[3,5,8][tier-1]).forEach(({t},i)=>{
+        t.t=target;t.born=true;burst(t.x,t.y,target,10);
+        tfx.push({k:'paint',x:t.x,y:t.y,color:target,t:-i*0.06,dur:0.6});
       });
       break;
     }
@@ -1039,6 +1231,13 @@ function drawTfx(time){
     const k=f.t/f.dur;
     ctx.save();
     switch(f.k){
+      case 'paint':{
+        const x=X(f.x),y=Y(f.y),C=COL[f.color];
+        ctx.globalAlpha=k<0.3?1:(1-k)/0.7;
+        for(let i=0;i<7;i++){const a=i*0.9+f.x,rr2=cs*(0.2+0.5*k)*(0.6+(i%3)*0.25);ctx.beginPath();ctx.arc(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2,cs*0.09*(1-k*0.5),0,6.283);ctx.fillStyle=i%2?C.l:C.b;ctx.fill();}
+        ctx.lineWidth=cs*0.08*(1-k);ctx.strokeStyle=C.l;ctx.beginPath();ctx.arc(x,y,cs*(0.25+0.4*k),0,6.283);ctx.stroke();
+        break;
+      }
       case 'coindrop':{
         const t=f.tile,e=Math.min(1,k/0.85),tx=X(t.x)+cs*0.26,ty=Y(t.y)+cs*0.26;
         const y=-cs+(ty+cs)*e*e,sq=Math.abs(Math.cos(time*14+t.x));
@@ -1165,155 +1364,256 @@ function goalChips(Lv){
 }
 function showPanel(html){$('panel').innerHTML=html;$('overlay').hidden=false;$('panel').scrollTop=0;}
 
+/* ---------- illustrated city scenes (markets + level backdrops) ---------- */
+const SCENE_ORDER=['paris','rome','istanbul','cairo','mumbai','kathmandu','bangkok','beijing','tokyo','honolulu','cusco','rio','mexico','sanfrancisco','newyork','london'];
+const legScene=leg=>SCENE_ORDER[Math.min(leg,15)];
+const SC={
+ paris:{sky:['#2d1b4e','#c0587e','#f6b26b'],sun:[1300,560,70,'#ffe0a0'],far:'#3a2547',ground:'#2a1a30',awn:['#c8102e','#f4f1e6','#1f3a8a'],lights:'#ffd98a'},
+ rome:{sky:['#5a7fb5','#f2b880','#f7d9a8'],sun:[300,380,80,'#fff1c4'],far:'#8a5a3a',ground:'#5b3a24',awn:['#2f7d3a','#f4f1e6','#c0392b'],lights:'#ffe7a0'},
+ istanbul:{sky:['#0d1b3a','#2c3e7a','#7a5aa0'],moon:[1320,200,46],far:'#1b2244',ground:'#140f24',awn:['#b03060','#e8b83a','#1d6f8a'],lights:'#ffcf6a',night:1},
+ cairo:{sky:['#0f1840','#3d2f6b','#c46a4a'],moon:[260,180,40],far:'#5a3b2a',ground:'#3a2416',awn:['#d98b2b','#f4e2b8','#2a6f6f'],lights:'#ffd27a',night:1},
+ mumbai:{sky:['#2a8fbf','#7cc8e0','#ffe2a8'],sun:[1350,300,70,'#fff6d0'],far:'#2a6f8a',ground:'#6b3a22',awn:['#e8457a','#ffd23a','#1fa38a'],lights:'#fff0a0'},
+ kathmandu:{sky:['#3a6fb5','#9cc4e8','#f0e6d0'],sun:[280,250,55,'#fffbe8'],far:'#6f86a8',ground:'#5a3a22',awn:['#c0392b','#f3c13a','#2f5fa8'],lights:'#fff0b0'},
+ bangkok:{sky:['#f08a3a','#f6c05a','#fbe7a0'],sun:[800,420,90,'#fff2b8'],far:'#a85a2a',ground:'#3a6f5a',awn:['#e8457a','#2fa860','#f3c13a'],lights:'#fff0a0'},
+ beijing:{sky:['#120a26','#3a1838','#8a2a3a'],moon:[1300,170,44],far:'#2a1028',ground:'#1a0c18',awn:['#c8102e','#e8b83a','#7a1a1a'],lights:'#ff5a3a',night:1},
+ tokyo:{sky:['#1a1a4a','#6a3a8a','#f08ab0'],sun:[400,520,60,'#ffd0e0'],far:'#2a2a5a',ground:'#151530',awn:['#e83a7a','#3ac8e8','#f3e83a'],lights:'#ff8ad0',night:1},
+ honolulu:{sky:['#6a2a7a','#f0605a','#ffb85a'],sun:[800,560,110,'#ffe08a'],far:'#3a1a4a',ground:'#2a1a20',awn:['#f0605a','#ffd23a','#2fb8a8'],lights:'#ffd27a'},
+ cusco:{sky:['#2a5fb5','#7cb0e8','#d8ecf8'],sun:[1300,220,55,'#fffbe8'],far:'#5a6a8a',ground:'#6a4a2a',awn:['#e83a3a','#f3c13a','#2a8a5a'],lights:'#fff0b0'},
+ rio:{sky:['#1a3a8a','#3a8ad0','#f8c87a'],sun:[1250,480,70,'#fff0c0'],far:'#1f5a4a',ground:'#2a2a3a',awn:['#2fa860','#ffd23a','#1f5fd8'],lights:'#fff0a0'},
+ mexico:{sky:['#e8603a','#f6a84a','#fbe0a0'],sun:[300,420,80,'#fff2b8'],far:'#8a4a2a',ground:'#5a2a1a',awn:['#e83a7a','#2fa8d8','#f3c13a'],lights:'#fff0a0'},
+ sanfrancisco:{sky:['#5a7fa8','#b0c4d8','#f0d8b8'],sun:[300,300,60,'#fff6e0'],far:'#6a7a8a',ground:'#3a3a40',awn:['#c8502e','#f4f1e6','#2a5a8a'],lights:'#ffe7a0'},
+ newyork:{sky:['#0f1a3a','#2a3a6a','#e8885a'],moon:[260,160,36],far:'#1a2240',ground:'#111522',awn:['#c8102e','#f4f1e6','#1f3a8a'],lights:'#ffd98a',night:1},
+ london:{sky:['#3a4a6a','#8a98b0','#e8c8a0'],sun:[1300,420,60,'#fff0d0'],far:'#3a4050',ground:'#222630',awn:['#c8102e','#f4f1e6','#1f3a8a'],lights:'#ffe7a0'}
+};
+function landmark(key,c){
+  const f=c,d=[];
+  const P=(pts,fill,extra)=>d.push('<polygon points="'+pts+'" fill="'+fill+'" '+(extra||'')+'/>');
+  const R=(x,y,w,h,fill,extra)=>d.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" '+(extra||'')+'/>');
+  const C=(x,y,r,fill,extra)=>d.push('<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" '+(extra||'')+'/>');
+  const Pa=(p,fill,extra)=>d.push('<path d="'+p+'" fill="'+fill+'" '+(extra||'')+'/>');
+  switch(key){
+   case 'paris':
+     for(let i=0;i<9;i++){const x=60+i*110,h=120+((i*37)%60);R(x,700-h,100,h,f);P((x-6)+','+(700-h)+' '+(x+50)+','+(700-h-40)+' '+(x+106)+','+(700-h),f);R(x+70,700-h-55,12,30,f);}
+     Pa('M1060 700L1120 470L1135 300L1150 120L1165 300L1180 470L1240 700H1205L1150 560L1095 700Z',f);R(1100,460,100,14,f);R(1124,300,52,10,f);break;
+   case 'rome':
+     Pa('M820 700V470Q1110 400 1400 470V560L1350 540V700Z',f);
+     for(let row=0;row<3;row++)for(let i=0;i<10;i++){const x=850+i*52,y=490+row*68;if(row===0&&i>8)continue;Pa('M'+x+' '+(y+48)+'V'+(y+16)+'a14 14 0 0 1 28 0V'+(y+48)+'Z','rgba(255,214,150,.35)');}
+     for(const x of [200,260,1500])Pa('M'+x+' 700C'+(x-26)+' 600 '+(x-14)+' 470 '+x+' 420C'+(x+14)+' 470 '+(x+26)+' 600 '+x+' 700Z','#2a3a1a');break;
+   case 'istanbul':
+     R(560,520,480,180,f);C(800,520,140,f);C(620,560,70,f);C(980,560,70,f);
+     for(const x of [500,580,1020,1100]){R(x,330,22,370,f);P((x-4)+',330 '+(x+11)+',260 '+(x+26)+',330',f);R(x-6,420,34,10,f);}break;
+   case 'cairo':
+     P('600,700 860,380 1120,700',f);P('980,700 1180,460 1380,700','#4a3020');P('300,700 420,560 540,700','#4a3020');
+     for(const x of [180,1450]){R(x-6,520,12,180,'#2a1a10');for(let k=0;k<5;k++)Pa('M'+x+' 520q'+(-70+k*35)+' -30 '+(-90+k*45)+' 30','none','stroke="#2a1a10" stroke-width="14" stroke-linecap="round"');}break;
+   case 'mumbai':
+     R(620,420,360,280,f);Pa('M740 700V560a60 60 0 0 1 120 0V700Z','rgba(255,240,200,.5)');for(const x of [620,700,880,960])R(x,360,20,60,f);R(600,410,400,16,f);
+     d.push('<rect x="0" y="640" width="1600" height="60" fill="#3a8ab0" opacity=".6"/>');
+     [[260,160,'#e8457a'],[400,250,'#ffd23a'],[1150,150,'#1fa38a'],[1300,260,'#e8603a']].forEach(([x,y,col])=>{P(x+','+(y-40)+' '+(x+30)+','+y+' '+x+','+(y+40)+' '+(x-30)+','+y,col);Pa('M'+x+' '+(y+40)+'q20 60 -10 120','none','stroke="#333" stroke-width="3"');});break;
+   case 'kathmandu':
+     P('0,620 260,300 420,460 600,250 820,520 1000,280 1200,480 1400,320 1600,560 1600,700 0,700','#7d93b5');
+     P('260,300 300,350 220,350','#fff');P('600,250 650,310 550,310','#fff');P('1000,280 1050,340 950,340','#fff');P('1400,320 1440,370 1360,370','#fff');
+     R(650,560,300,140,f);Pa('M660 560a140 110 0 0 1 280 0Z','#f4efe2');R(760,400,80,60,'#e8b83a');P('760,400 800,300 840,400','#e8b83a');
+     for(let k=0;k<2;k++){let pth='M100 '+(240+k*70);for(let i=0;i<14;i++)pth+=' l100 '+(i%2?-20:20);Pa(pth,'none','stroke="#5a3a22" stroke-width="2"');for(let i=0;i<28;i++)R(110+i*50,236+k*70+(i%4<2?6:-4),22,26,['#c0392b','#f3c13a','#2fa860','#2f5fa8','#f4f1e6'][i%5]);}break;
+   case 'bangkok':
+     for(const [x,h] of [[700,360],[820,460],[940,360]]){P((x-50)+',700 '+x+','+(700-h)+' '+(x+50)+',700','#d89a2a');R(x-60,640,120,60,'#b8341f');}
+     d.push('<rect x="0" y="640" width="1600" height="60" fill="#3a8a7a"/>');
+     for(const x of [200,420,1150,1370]){Pa('M'+(x-90)+' 655Q'+x+' 700 '+(x+90)+' 655Z','#5a2a12');for(let k=0;k<4;k++)C(x-45+k*30,648,12,['#f3c13a','#e8457a','#2fa860','#f08a3a'][k]);}break;
+   case 'beijing':
+     R(560,560,480,140,'#7a1010');for(let t=0;t<3;t++){const y=540-t*90,w=560-t*120;Pa('M'+(800-w/2-40)+' '+(y+10)+'Q800 '+(y-40)+' '+(800+w/2+40)+' '+(y+10)+'L'+(800+w/2)+' '+(y+30)+'H'+(800-w/2)+'Z',f);if(t<2)R(800-w/2+40,y+30,w-80,60,'#7a1010');}
+     for(let k=0;k<12;k++){const x=80+k*130,y=200+Math.sin(k)*30;Pa('M'+x+' 0V'+(y-30),'none','stroke="#3a1a10" stroke-width="2"');d.push('<ellipse cx="'+x+'" cy="'+y+'" rx="26" ry="32" fill="#e8301a"/><rect x="'+(x-14)+'" y="'+(y-36)+'" width="28" height="8" fill="#e8b83a"/>');}break;
+   case 'tokyo':
+     P('500,700 900,280 1300,700','#4a3a7a');Pa('M820 360L900 280L980 360L950 380L920 360L900 390L870 360L845 385Z','#f4f0ff');
+     [[80,300,140,400,'#e83a7a'],[260,380,120,320,'#3ac8e8'],[1340,320,150,380,'#f3e83a'],[1480,400,120,300,'#3ae87a']].forEach(([x,y,w,h,col])=>{R(x,y,w,h,'#151530');R(x+20,y+30,w-40,40,col,'opacity=".9" rx="6"');R(x+20,y+100,w-40,30,col,'opacity=".6" rx="6"');});
+     for(const [x,y] of [[1150,520],[1210,470],[1270,530],[180,560],[240,520]])C(x,y,60,'#f6a8c8','opacity=".9"');R(1200,560,16,140,'#3a2030');break;
+   case 'honolulu':
+     d.push('<rect x="0" y="600" width="1600" height="100" fill="#2a5a8a" opacity=".85"/>');for(let i=0;i<8;i++)Pa('M'+(i*220)+' 640q55 -20 110 0t110 0','none','stroke="#ffd0a0" stroke-width="3" opacity=".6"');
+     for(const [x,lean] of [[180,40],[320,-30],[1300,-40],[1460,30]]){Pa('M'+x+' 700Q'+(x+lean)+' 520 '+(x+lean*1.5)+' 380','none','stroke="#1a0f20" stroke-width="18"');for(let k=0;k<6;k++){const a=k*1.05;Pa('M'+(x+lean*1.5)+' 380q'+Math.cos(a)*70+' '+(Math.sin(a)*40-30)+' '+Math.cos(a)*140+' '+(Math.sin(a)*60+20),'none','stroke="#1a0f20" stroke-width="14" stroke-linecap="round"');}}break;
+   case 'cusco':
+     P('0,560 200,260 380,440 560,200 760,460 980,240 1200,420 1420,220 1600,420 1600,700 0,700','#7a8aa8');
+     for(let k=0;k<5;k++)R(400+k*40,560+k*28,800-k*80,30,'#4a8a3a','opacity=".9"');
+     Pa('M1350 700v-60h-10v-50q0-20 20-20h70q10-40 30-40v40q10 0 10 20v50h-10v60h-15v-50h-60v50Z','#3a2a1a');break;
+   case 'rio':
+     Pa('M500 700Q560 360 700 330Q820 320 860 700Z',f);Pa('M820 700Q900 500 1000 480Q1100 470 1140 700Z',f);
+     d.push('<rect x="0" y="640" width="1600" height="60" fill="#2a7ab0" opacity=".7"/>');
+     for(let k=0;k<70;k++){const x=(k*137)%1600,y=(k*89)%560;R(x,y,10,16,['#ffd23a','#e8457a','#2fa860','#1f5fd8','#f08a3a'][k%5],'transform="rotate('+(k*23)+' '+x+' '+y+')"');}break;
+   case 'mexico':
+     for(let t=0;t<5;t++)R(560+t*50,620-t*70,480-t*100,70,f);R(740,250,120,60,f);
+     for(let k=0;k<3;k++){const y=120+k*110;Pa('M0 '+y+'Q800 '+(y+60)+' 1600 '+y,'none','stroke="#3a2010" stroke-width="2"');for(let i=0;i<24;i++){const x=20+i*66;Pa('M'+x+' '+(y+12+Math.sin(i/24*Math.PI)*28)+'h50v40l-25 12l-25 -12Z',['#e83a7a','#2fa8d8','#f3c13a','#2fa860','#f08a3a'][(i+k)%5]);}}break;
+   case 'sanfrancisco':
+     P('0,620 300,520 520,600 700,560 900,620 1600,560 1600,700 0,700','#5a6a5a');
+     for(const x of [560,1060]){R(x,260,30,420,'#c8402a');R(x+60,260,30,420,'#c8402a');R(x,300,90,14,'#c8402a');R(x,420,90,14,'#c8402a');}
+     Pa('M200 500Q400 600 575 270Q810 560 1075 270Q1260 560 1450 500','none','stroke="#c8402a" stroke-width="8"');R(150,500,1350,16,'#c8402a');
+     d.push('<rect x="0" y="420" width="1600" height="160" fill="#f4f1ec" opacity=".35"/>');break;
+   case 'newyork':
+     [[420,300],[490,200],[560,340],[630,150],[700,260],[780,380],[850,120],[930,280],[1000,220],[1080,340],[1150,180],[1230,300]].forEach(([x,y])=>{R(x,y,64,700-y,f);for(let wy=y+20;wy<680;wy+=34)for(let wx=x+10;wx<x+56;wx+=18)if(((wx*7+wy*3)%5)<3)R(wx,wy,8,14,'#ffd98a','opacity=".7"');});
+     Pa('M1390 700V560h20V470l-14-30h40l-14 30v90h20V700Z','#2f6f5a');Pa('M1428 440l14 -90','none','stroke="#2f6f5a" stroke-width="10"');C(1442,345,10,'#ffd98a');break;
+   case 'london':
+     R(1100,240,90,460,f);P('1100,240 1145,120 1190,240',f);C(1145,330,32,'#f4ead0');Pa('M1145 330l0-22M1145 330l16 8','none','stroke="#222" stroke-width="4"');
+     for(const x of [300,700]){R(x,380,70,320,f);P(x+',380 '+(x+35)+',320 '+(x+70)+',380',f);}Pa('M370 520Q535 600 700 520','none','stroke="'+f+'" stroke-width="10"');R(200,560,700,24,f);
+     d.push('<rect x="0" y="640" width="1600" height="60" fill="#4a5a6a" opacity=".7"/>');break;
+  }
+  return d.join('');
+}
+function sceneSVG(key){
+  const c=SC[key];if(!c)return '';
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+c.sky[0]+'"/><stop offset=".6" stop-color="'+c.sky[1]+'"/><stop offset="1" stop-color="'+c.sky[2]+'"/></linearGradient>'+
+   '<radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>';
+  s+='<rect width="1600" height="900" fill="url(#sk)"/>';
+  if(c.night)for(let k=0;k<60;k++)s+='<circle cx="'+((k*263)%1600)+'" cy="'+((k*131)%420)+'" r="'+(1+(k%3))+'" fill="#fff" opacity="'+(0.3+(k%5)/8)+'"/>';
+  if(c.sun)s+='<circle cx="'+c.sun[0]+'" cy="'+c.sun[1]+'" r="'+c.sun[2]*2.6+'" fill="url(#glow)"/><circle cx="'+c.sun[0]+'" cy="'+c.sun[1]+'" r="'+c.sun[2]+'" fill="'+c.sun[3]+'"/>';
+  if(c.moon)s+='<circle cx="'+c.moon[0]+'" cy="'+c.moon[1]+'" r="'+c.moon[2]*2.5+'" fill="url(#glow)"/><circle cx="'+c.moon[0]+'" cy="'+c.moon[1]+'" r="'+c.moon[2]+'" fill="#fff6d8"/><circle cx="'+(c.moon[0]+c.moon[2]*0.45)+'" cy="'+(c.moon[1]-c.moon[2]*0.2)+'" r="'+c.moon[2]*0.85+'" fill="'+c.sky[0]+'"/>';
+  const shiftX={paris:-300,london:-260}[key]||0;
+  s+='<g transform="translate('+shiftX+',0)">'+landmark(key,c.far)+'</g>';
+  s+='<rect x="0" y="695" width="1600" height="205" fill="'+c.ground+'"/>';
+  let lp='M-20 600';for(let i=0;i<9;i++)lp+=' Q'+(i*200+80)+' 660 '+(i*200+180)+' 600';
+  s+='<path d="'+lp+'" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="3"/>';
+  for(let i=0;i<34;i++){const x=i*50+10,t=(x+20)%200/200,y=600+Math.sin(t*Math.PI)*30;s+='<circle cx="'+x+'" cy="'+(y+6)+'" r="7" fill="'+c.lights+'"/><circle cx="'+x+'" cy="'+(y+6)+'" r="18" fill="'+c.lights+'" opacity=".25"/>';}
+  for(let k=0;k<5;k++){
+    const x=k*340-40,w=300,y=720;
+    s+='<rect x="'+(x+18)+'" y="'+y+'" width="10" height="180" fill="#2a1a10"/><rect x="'+(x+w-28)+'" y="'+y+'" width="10" height="180" fill="#2a1a10"/>';
+    for(let i=0;i<6;i++)s+='<path d="M'+(x+i*w/6)+' '+y+'H'+(x+(i+1)*w/6)+'V'+(y+44)+'Q'+(x+(i+0.5)*w/6)+' '+(y+62)+' '+(x+i*w/6)+' '+(y+44)+'Z" fill="'+(i%2?'#f4f1e6':c.awn[k%3])+'" stroke="#2a1a10" stroke-width="2"/>';
+    s+='<path d="M'+x+' '+y+'L'+(x+w/2)+' '+(y-40)+'L'+(x+w)+' '+y+'Z" fill="'+c.awn[(k+1)%3]+'" stroke="#2a1a10" stroke-width="2"/>';
+    s+='<rect x="'+(x+10)+'" y="'+(y+130)+'" width="'+(w-20)+'" height="70" fill="#5a3a22" stroke="#2a1a10" stroke-width="2"/>';
+    for(let g=0;g<6;g++)s+='<circle cx="'+(x+40+g*44)+'" cy="'+(y+124)+'" r="16" fill="'+['#e8b83a','#c0392b','#2fa860','#e8457a','#f08a3a','#8a5ad8'][(g+k)%6]+'" stroke="#2a1a10" stroke-width="2"/>';
+  }
+  return s+'</svg>';
+}
+let sceneKey=null;
+function setScene(key,mode){
+  const bg=$('bg');
+  if(key!==sceneKey){bg.innerHTML=key?sceneSVG(key):'';sceneKey=key;}
+  bg.className=mode==='full'?'full':'dim';
+}
+
 function recommend(Lv){
   const n=Lv.need||{},out=[],nc=Lv.colors||NT;
   const add=(id,why)=>{if(!out.some(o=>o.id===id))out.push({id,why});};
-  if(n.idol){add('eagle','clearing whole rows (and a column at 3 stars) drops the idol fast');add('serpent','its lightning breaks the ice and boulders under the idol');add('jaguar','bombs blow open the column below the idol');}
+  if(n.idol){add('serpent','its lightning aims at the ice and boulders under the idol');add('eagle','sweeping rows (and a column at 2 stars) drops the idol fast');add('jaguar','bombs blow open the column below the idol');}
   if(Lv.fuse)add('rain','extra seconds soak up blown fuses');
-  if(n.vine||Lv.vine)add('serpent','its lightning cuts through vines');
-  if(n.ice||n.stone)add('serpent','its lightning cracks ice and smashes boulders');
-  if(n.chain)add('eagle','it sweeps a whole row, breaking every chain it touches');
+  if(n.vine||Lv.vine)add('serpent','its lightning cuts through vines first');
+  if(n.ice||n.stone)add('serpent','its lightning cracks ice and smashes boulders first');
+  if(n.chain)add('eagle','its sandstorm sweeps whole rows of chains');
   if(n.chain)add('jaguar','its bombs break chains in a wide area');
   if(n.ice)add('eagle','it cracks a whole row of ice at once');
   if(n.color){const t=TOTEMS.find(x=>x.color===n.color[0]);add(t.id,'you\'ll be matching '+CNAME[n.color[0]]+' for the goal anyway, so it fires constantly');}
-  if(!n.ice&&!n.chain&&!n.stone&&!n.color){add('moon','it multiplies your score');add('skull','its coin gems raise your Treasure score bonus');add('jaguar','blasters and bombs pile up points');}
-  add('rain','extra time helps on any level');
-  return out.filter(o=>{const t=TOTEMS.find(x=>x.id===o.id);return cleared()>=t.at&&t.color<nc;}).slice(0,3);
+  if(!n.ice&&!n.chain&&!n.stone&&!n.color&&!n.idol){add('moon','it multiplies your score');add('jaguar','blasters and bombs pile up points');}
+  if(prog.equip.length>=2)add('skull','it repaints gems into your other passports\' colours to keep streaks going');
+  add('rain','extra time helps in any city');
+  return out.filter(o=>{const t=TOTEMS.find(x=>x.id===o.id);return (prog.owned[t.id]||avail(t))&&t.color<nc;}).slice(0,3);
 }
 function totemAdvice(Lv){
   const nc=Lv.colors||NT;let h='';
   const rec=recommend(Lv);
   if(rec.length){
-    h+='<h2>Suggested totems</h2>';
-    h+=rec.map(o=>{const t=TOTEMS.find(x=>x.id===o.id);const st=prog.equip.includes(t.id)?'equipped':prog.owned[t.id]?'owned - tap it below to equip':'buy it below';
-      return '<div class="intro"><img alt="" src="'+tIcon(t)+'"><div><b>'+t.name+'</b> ('+st+'): '+o.why+'.</div></div>';}).join('');
+    h+='<h2>Suggested passports</h2>';
+    h+=rec.map(o=>{const t=TOTEMS.find(x=>x.id===o.id);const st=prog.equip.includes(t.id)?'carried':prog.owned[t.id]?'owned: tap it below to carry it':'sold at markets';
+      return '<div class="intro"><img alt="" src="'+tIcon(t)+'"><div><b>'+t.name+'</b> &middot; '+t.power+' ('+st+'): '+o.why+'.</div></div>';}).join('');
   }
   const dead=prog.equip.map(id=>TOTEMS.find(t=>t.id===id)).filter(t=>t.color>=nc);
-  if(dead.length)h+='<p style="color:#ffb3a8">'+dead.map(t=>t.name).join(' and ')+' can\'t fire here: this level has no '+dead.map(t=>CNAME[t.color]).join(' or ')+' gems.</p>';
+  if(dead.length)h+='<p style="color:#ffb3a8">'+dead.map(t=>t.name).join(' and ')+' can\'t work here: this city has no '+dead.map(t=>CNAME[t.color]).join(' or ')+' gems.</p>';
   return h;
 }
+function cityTitle(i){return '<div class="leg">Stop '+(i+1)+' of 80 &middot; '+LEGS[LEVELS[i].leg]+'</div><h1>'+LEVELS[i].name+'</h1>';}
 function showStart(i){
   playing=false;over=true;
   levelIdx=i;const Lv=LEVELS[i];
-  let h='<h1>Level '+(i+1)+'</h1>'+goalChips(Lv)+'<p>'+Lv.time+' seconds on the clock</p>';
+  $('map').hidden=true;
+  setScene(legScene(Lv.leg),'dim');
+  let h=cityTitle(i)+'<p class="blurb">'+Lv.blurb+'</p>'+goalChips(Lv)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
   if(Lv.intro){
     const ic=Lv.introIcon&&ICON[Lv.introIcon]?'<img alt="" src="'+ICON[Lv.introIcon]()+'">':'';
     h+='<div class="intro">'+ic+'<div>'+Lv.intro+'</div></div>';
   }
   h+=totemAdvice(Lv);
-  h+='<h2>Your totems ('+prog.equip.length+' / '+prog.slots+' equipped)</h2>';
+  h+='<h2>Your passports ('+prog.equip.length+' / '+prog.slots+' carried)</h2>';
   const owned=TOTEMS.filter(t=>prog.owned[t.id]);
-  const buyable=TOTEMS.filter(t=>!prog.owned[t.id]&&cleared()>=t.at);
-  if(owned.length||buyable.length){
-    h+='<p style="font-size:13px;margin:0 0 6px">Tap a totem to equip or remove it.</p><div class="pick">';
-    h+=owned.map(t=>{const on=prog.equip.includes(t.id),dead=t.color>=(Lv.colors||NT);
-      return '<button class="pk'+(on?' on':'')+(dead?' dead':'')+'" data-tq="'+t.id+'"><img alt="" src="'+tIcon(t)+'"><span>'+t.name+'<small>'+'&#9733;'.repeat(prog.owned[t.id])+'</small></span></button>';}).join('');
-    h+=buyable.map(t=>'<button class="pk buy" data-tb="'+t.id+'"'+(prog.coins<PRICE.unlock?' disabled':'')+'><img alt="" src="'+tIcon(t)+'"><span>'+t.name+'<small>Buy '+PRICE.unlock+'</small></span></button>').join('');
-    h+='</div>';
-  }else h+='<p>Collect coins to buy totems in the Shop.</p>';
+  h+='<p style="font-size:13px;margin:0 0 6px">Tap a passport to carry it or leave it behind. New passports are sold at markets.</p><div class="pick">';
+  h+=owned.map(t=>{const on=prog.equip.includes(t.id),dead=t.color>=(Lv.colors||NT);
+    return '<button class="pk'+(on?' on':'')+(dead?' dead':'')+'" data-tq="'+t.id+'"><img alt="" src="'+tIcon(t)+'"><span>'+t.name+'<small>'+t.power+' '+'&#9733;'.repeat(prog.owned[t.id])+'</small></span></button>';}).join('');
+  h+='</div>';
   h+='<div class="wallet">Coins: '+prog.coins+'</div>';
-  h+='<div class="btns"><button class="gold" id="bGo">Start</button><button id="bShop">Shop</button><button id="bLv">Levels</button></div>';
+  const mk=Lv.market&&prog.stars[i];
+  h+='<div class="btns"><button class="gold" id="bGo">'+(prog.stars[i]?'Play again':'Start')+'</button>'+(mk?'<button id="bMk">Visit '+MARKET_INFO[Lv.market].title+'</button>':'')+'<button id="bLv">Map</button></div>';
   showPanel(h);
   $('bGo').onclick=()=>{ac();beginLevel(i);};
+  if(mk)$('bMk').onclick=()=>showMarket(Lv.market,()=>showStart(i));
   const st0=()=>{const sc=$('panel').scrollTop;showStart(i);$('panel').scrollTop=sc;};
   $('panel').querySelectorAll('[data-tq]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.tq;
     if(prog.equip.includes(id))prog.equip=prog.equip.filter(x=>x!==id);
     else if(prog.equip.length<prog.slots)prog.equip.push(id);
-    else{toast('All '+prog.slots+' slots full - tap one to remove it');return;}
+    else{toast('All '+prog.slots+' slots full - tap one to leave it behind');return;}
     saveProg();sfx.swap();st0();
   });
-  $('panel').querySelectorAll('[data-tb]').forEach(b=>b.onclick=()=>{
-    const id=b.dataset.tb;if(prog.coins<PRICE.unlock)return;
-    prog.coins-=PRICE.unlock;prog.owned[id]=1;if(prog.equip.length<prog.slots)prog.equip.push(id);
-    saveProg();sfx.coin();st0();
-  });
-  $('bShop').onclick=()=>showShop(()=>showStart(i));
-  $('bLv').onclick=showMenu;
+  $('bLv').onclick=showMap;
 }
 
-function showShop(back){
-  const p=prog;
-  let h='<h1>Shop</h1><div class="wallet">Coins: '+p.coins+'</div>';
-  h+='<h2>Totems ('+p.equip.length+' / '+p.slots+' slots used)</h2><p style="font-size:13px">A totem fires when <b>you</b> make two matches of its colour in a row, and again on every match of that colour after that while the streak lasts. Cascades don\'t count. Pick totems whose colour you can keep matching and that suit the level\'s goals.</p>';
+function showMarket(key,back){
+  const p=prog,M=MARKET_INFO[key],mr=marketsReached();
+  $('map').hidden=true;
+  setScene(key,'full');
+  $('overlay').classList.add('mk');document.body.classList.add('inmarket');
+  let h='<div class="leg">Market</div><h1>'+M.title+'</h1><p class="blurb">'+M.tag+'</p><div class="wallet">Coins: '+p.coins+'</div>';
+  if(M.spec){
+    const sp=M.spec,own=has(sp.id);
+    h+='<h2>Local speciality</h2><div class="shoprow spec"><div class="si"><b>'+sp.name+'</b><br>'+sp.desc+'</div><div class="sb">'+(own?'<button disabled>Owned</button>':'<button data-a="spec" data-id="'+sp.id+'"'+(p.coins<sp.price?' disabled':'')+'>Buy '+sp.price+'</button>')+'</div></div>';
+  }
+  h+='<h2>Magic passports</h2><p style="font-size:13px">A passport\'s magic is released when <b>you</b> make two matches of its colour in a row, and again on every match of that colour while the streak lasts.</p>';
   TOTEMS.forEach(t=>{
-    const tier=p.owned[t.id]||0,eq=p.equip.includes(t.id);
-    let info='<b>'+t.name+'</b> <span class="tier">'+(tier?'&#9733;'.repeat(tier)+'<span style="color:#3a4440">'+'&#9733;'.repeat(3-tier)+'</span>':'')+'</span><br>Fires on 2+ '+CNAME[t.color]+' matches in a row<br>';
-    info+=tier?'Now: '+t.fx[tier-1]+(tier<3?'<br>Next: '+t.fx[tier]:''):'Effect: '+t.fx[0];
-    info+='<br><i>Best for '+t.best+'.</i>';
-    let btns='';const cl=cleared();
-    if(!tier&&cl<t.at)btns+='<button disabled>After level '+t.at+'</button>';
-    else if(!tier)btns+='<button data-a="buy" data-id="'+t.id+'"'+(p.coins<PRICE.unlock?' disabled':'')+'>Buy '+PRICE.unlock+'</button>';
-    else{
-      if(tier<3&&cl<GATE.up[tier])btns+='<button disabled>Upgrade after level '+GATE.up[tier]+'</button>';
-      else if(tier<3)btns+='<button data-a="up" data-id="'+t.id+'"'+(p.coins<PRICE.up[tier]?' disabled':'')+'>Upgrade '+PRICE.up[tier]+'</button>';
-      else btns+='<button disabled>Max</button>';
-      btns+='<button data-a="eq" data-id="'+t.id+'"'+(eq?' class="gold"':'')+'>'+(eq?'Equipped':'Equip')+'</button>';
-    }
-    h+='<div class="shoprow'+(eq?' eq':'')+'"><img alt="" src="'+tIcon(t)+'"><div class="si">'+info+'</div><div class="sb">'+btns+'</div></div>';
+    const tier=p.owned[t.id]||0,ok=avail(t);
+    if(!tier&&!ok){h+='<div class="shoprow dim"><img alt="" src="'+tIcon(t)+'"><div class="si"><b>'+t.name+'</b><br>Issued at a later market</div></div>';return;}
+    let info='<b>'+t.name+'</b> <span class="tier">'+(tier?'&#9733;'.repeat(tier)+'<span style="color:#3a4440">'+'&#9733;'.repeat(3-tier)+'</span>':'')+'</span><br><i>'+t.power+'</i> &middot; '+CNAME[t.color]+' streaks<br>';
+    info+=tier?'Now: '+t.fx[tier-1]+(tier<3?'<br>Next: '+t.fx[tier]:''):'Magic: '+t.fx[0];
+    info+='<br><span class="best">Best for '+t.best+'.</span>';
+    let btns='';
+    if(!tier)btns='<button data-a="buy" data-id="'+t.id+'"'+(p.coins<PRICE.unlock?' disabled':'')+'>Buy '+PRICE.unlock+'</button>';
+    else if(tier<3&&mr<GATE.up[tier])btns='<button disabled>'+(tier+1)+'-star at a later market</button>';
+    else if(tier<3)btns='<button data-a="up" data-id="'+t.id+'"'+(p.coins<PRICE.up[tier]?' disabled':'')+'>Upgrade '+PRICE.up[tier]+'</button>';
+    else btns='<button disabled>Max</button>';
+    h+='<div class="shoprow'+(p.equip.includes(t.id)?' eq':'')+'"><img alt="" src="'+tIcon(t)+'"><div class="si">'+info+'</div><div class="sb">'+btns+'</div></div>';
   });
-  h+='<h2>Upgrades</h2>';
-  if(p.slots<3)h+='<div class="shoprow"><div class="si"><b>Totem slot '+(p.slots+1)+'</b><br>Equip one more totem at a time</div><div class="sb">'+(cleared()<GATE.slot[p.slots]?'<button disabled>After level '+GATE.slot[p.slots]+'</button>':'<button data-a="slot"'+(p.coins<PRICE.slot[p.slots]?' disabled':'')+'>Buy '+PRICE.slot[p.slots]+'</button>')+'</div></div>';
-  else h+='<p style="font-size:13px">All 3 totem slots unlocked.</p>';
+  h+='<h2>Travel goods</h2>';
+  if(p.slots<3)h+='<div class="shoprow"><div class="si"><b>Travel case</b><br>Carry '+(p.slots+1)+' passports at once</div><div class="sb">'+(mr<GATE.slot[p.slots]?'<button disabled>At a later market</button>':'<button data-a="slot"'+(p.coins<PRICE.slot[p.slots]?' disabled':'')+'>Buy '+PRICE.slot[p.slots]+'</button>')+'</div></div>';
   h+='<div class="shoprow"><div class="si"><b>Hammer</b> (have '+p.items.hammer+')<br>Smash any one gem, ice layer or boulder</div><div class="sb"><button data-a="hammer"'+(p.coins<PRICE.hammer||p.items.hammer>=MAXITEM?' disabled':'')+'>Buy '+PRICE.hammer+'</button></div></div>';
   h+='<div class="shoprow"><div class="si"><b>Hourglass</b> (have '+p.items.glass+')<br>Adds 8 seconds when used</div><div class="sb"><button data-a="glass"'+(p.coins<PRICE.glass||p.items.glass>=MAXITEM?' disabled':'')+'>Buy '+PRICE.glass+'</button></div></div>';
-  h+='<div class="btns"><button class="gold" id="bBack">Done</button></div>';
+  h+='<div class="btns"><button class="gold" id="bBack">Leave the market</button></div>';
   const st=$('panel').scrollTop;
   showPanel(h);$('panel').scrollTop=st;
-  $('bBack').onclick=back;
+  $('bBack').onclick=()=>{$('overlay').classList.remove('mk');document.body.classList.remove('inmarket');back();};
   $('panel').querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{
     const a=b.dataset.a,id=b.dataset.id;
-    if(a==='buy'&&p.coins>=PRICE.unlock&&cleared()>=TOTEMS.find(t=>t.id===id).at){p.coins-=PRICE.unlock;p.owned[id]=1;if(p.equip.length<p.slots)p.equip.push(id);sfx.coin();}
-    else if(a==='up'){const t=p.owned[id];if(t<3&&p.coins>=PRICE.up[t]&&cleared()>=GATE.up[t]){p.coins-=PRICE.up[t];p.owned[id]=t+1;sfx.coin();}}
-    else if(a==='eq'){
-      if(p.equip.includes(id))p.equip=p.equip.filter(x=>x!==id);
-      else if(p.equip.length<p.slots)p.equip.push(id);
-      else toast('All slots full - unequip one first');
-    }
-    else if(a==='slot'&&p.slots<3&&p.coins>=PRICE.slot[p.slots]&&cleared()>=GATE.slot[p.slots]){p.coins-=PRICE.slot[p.slots];p.slots++;sfx.coin();}
+    if(a==='buy'&&p.coins>=PRICE.unlock){p.coins-=PRICE.unlock;p.owned[id]=1;if(p.equip.length<p.slots)p.equip.push(id);sfx.coin();toast(TOTEMS.find(t=>t.id===id).name+' issued!'+(p.equip.includes(id)?'':' Choose to carry it before your next city.'));}
+    else if(a==='up'){const t=p.owned[id];if(t<3&&p.coins>=PRICE.up[t]&&mr>=GATE.up[t]){p.coins-=PRICE.up[t];p.owned[id]=t+1;sfx.coin();}}
+    else if(a==='slot'&&p.slots<3&&p.coins>=PRICE.slot[p.slots]&&mr>=GATE.slot[p.slots]){p.coins-=PRICE.slot[p.slots];p.slots++;sfx.coin();}
     else if(a==='hammer'&&p.coins>=PRICE.hammer&&p.items.hammer<MAXITEM){p.coins-=PRICE.hammer;p.items.hammer++;sfx.coin();}
     else if(a==='glass'&&p.coins>=PRICE.glass&&p.items.glass<MAXITEM){p.coins-=PRICE.glass;p.items.glass++;sfx.coin();}
-    saveProg();showShop(back);
+    else if(a==='spec'&&M.spec&&p.coins>=M.spec.price&&!has(id)){p.coins-=M.spec.price;p.perks[id]=1;sfx.totem();toast(M.spec.name+' bought!');}
+    saveProg();showMarket(key,back);
   });
-}
-
-function showMenu(){
-  const resumable=G&&playing&&!over&&started;
-  playing=false;
-  const un=unlocked();
-  let h='<h1>Temple of the Sun</h1><p>Reach each level\'s goals before time runs out. Collect coins to buy and upgrade totems.</p><div class="wallet">Coins: '+prog.coins+'</div><div id="levels">';
-  for(let i=0;i<LEVELS.length;i++){
-    const s=prog.stars[i]||0,wd=LEVELS[i].world||1;
-    if(i===0||wd!==(LEVELS[i-1].world||1)){
-      const ip=wd===2?' <span class="idolct"><img alt="" src="'+ICON.idol()+'">'+Object.keys(prog.idol||{}).length+' / 4</span>':'';
-      h+='<div class="wh">'+(wd===1?'World 1 &middot; Temple of the Sun':'World 2 &middot; The Jungle Temple')+ip+'</div>';
-    }
-    h+='<button data-i="'+i+'"'+(i>un?' disabled':'')+'>'+(i+1)+'<small>'+'&#9733;'.repeat(s)+'</small></button>';
-  }
-  h+='</div><p style="font-size:13px">Match 4 = line blaster &middot; L or T = bomb &middot; Match 5 = Sun gem. Match the same colour again and again to build a chain for bonus time, bombs, Sun gems and 2x points.</p>';
-  h+='<div class="btns">'+(resumable?'<button class="gold" id="bResume">Resume</button>':'')+'<button id="bShop">Shop</button></div>';
-  showPanel(h);
-  $('panel').querySelectorAll('#levels button').forEach(b=>b.onclick=()=>{ac();if(resumable){over=true;}showStart(+b.dataset.i);});
-  $('bShop').onclick=()=>showShop(showMenu);
-  const r=$('bResume');if(r)r.onclick=()=>{$('overlay').hidden=true;playing=true;};
 }
 
 function beginLevel(i){
   levelIdx=i;L=LEVELS[i];
+  setScene(legScene(L.leg),'dim');
   G=makeBoard(L,Math.random);
+  if(has('lucky'))G.coinRate=1/12;
+  if(has('goldpan'))G.goldVal=60;
+  if(has('samba'))G.comboWin=1.3;
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=G.grid[r][c];t.y=r-N-r*0.15;t.fall=true;t.vy=0;}
-  timeLeft=L.time;started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
+  timeLeft=L.time+(has('watch')?5:0);started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
   tot=prog.equip.map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id],ch:0,flash:0}));
   over=false;playing=true;sel=null;down=null;hint=null;idle=0;quietT=0;moveChecked=false;goalAt=-1;timeUpAt=-1;armed=null;
   parts=[];texts=[];effects=[];tfx=[];
   {const d=obstacleCounts(G).idolDepth;G.idolStart=d===null?7:d;}
+  $('map').hidden=true;
   buildSide();$('overlay').hidden=true;hud();
+  if(has('cracker'))setTimeout(()=>{if(G&&playing)placeSpecial('B',-1);},900);
 }
 
 function finish(win){
   if(over)return;
   over=true;playing=false;armed=null;
-  let stars=0;const left=Math.ceil(Math.max(0,timeLeft));let bonus=0;
+  let stars=0;const left=Math.ceil(Math.max(0,timeLeft));let bonus=0;const first=!prog.stars[levelIdx];
   if(win){
     stars=1+(timeLeft>=L.time*0.2?1:0)+(timeLeft>=L.time*0.4?1:0);
     G.score+=left*10;bonus=3+3*stars;
@@ -1325,20 +1625,118 @@ function finish(win){
   let h;
   if(win){
     const idolMsg=L.idol?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Idol piece '+L.idol+' of 4 recovered!</b> '+(Object.keys(prog.idol).length>=4?'<b>All four pieces are yours: the Golden Idol is whole again!</b> Its power will awaken soon...':'You now hold '+Object.keys(prog.idol).length+' of the 4 pieces of the Golden Idol.')+'</div></div>':'';
-    h='<h1>'+(L.idol?'Idol Rescued!':'Temple Conquered!')+'</h1><div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+'<p>Score '+G.score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
-      (levelIdx<LEVELS.length-1?'<button class="gold" id="bNext">Next level</button>':'')+'<button id="bAgain">Replay</button><button id="bShop">Shop</button><button id="bLv">Levels</button></div>';
+    const last=levelIdx>=LEVELS.length-1;
+    const mkMsg=L.market?'<div class="intro"><div><b>'+MARKET_INFO[L.market].title+' is open!</b> '+MARKET_INFO[L.market].tag+'.'+(first&&marketsReached()===1?' Markets are the only place to buy passports and travel goods, and you can come back to any market you\'ve reached from the map.':'')+'</div></div>':'';
+    h=(last?'<h1>Around the World!</h1><p class="blurb">You made it back to London: the wager is won!</p>':'<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>City Conquered!</h1>')+'<div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+mkMsg+'<p>Score '+G.score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
+      (L.market?'<button class="gold" id="bMk">Visit the market</button>':'')+
+      (!last?'<button'+(L.market?'':' class="gold"')+' id="bNext">Travel to '+LEVELS[levelIdx+1].name+'</button>':'')+'<button id="bAgain">Replay</button><button id="bLv">Map</button></div>';
   }else{
     const miss=[];if(G.score<L.goal)miss.push('score '+G.score+' of '+L.goal);
     needStatus(G,L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.text+' left'));
-    h='<h1>Time\'s Up</h1><p>Still needed: '+miss.join(', ')+'.</p><p style="font-size:13px">You keep the coins you collected. Totems and the hourglass can help.</p>'+coinLine+'<div class="btns"><button class="gold" id="bAgain">Try again</button><button id="bShop">Shop</button><button id="bLv">Levels</button></div>';
+    h='<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>Time\'s Up</h1><p>Still needed: '+miss.join(', ')+'.</p><p style="font-size:13px">You keep the coins you collected. Passports and the hourglass can help.</p>'+coinLine+'<div class="btns"><button class="gold" id="bAgain">Try again</button><button id="bLv">Map</button></div>';
   }
   showPanel(h);
   const n=$('bNext');if(n)n.onclick=()=>showStart(levelIdx+1);
+  const m=$('bMk');if(m)m.onclick=()=>showMarket(L.market,()=>showStart(Math.min(levelIdx+1,LEVELS.length-1)));
   $('bAgain').onclick=()=>showStart(levelIdx);
-  $('bShop').onclick=()=>showShop(()=>finishBack(win));
-  $('bLv').onclick=showMenu;
+  $('bLv').onclick=showMap;
 }
-function finishBack(win){showStart(win&&levelIdx<LEVELS.length-1?levelIdx+1:levelIdx);}
+
+/* ---------- world map ---------- */
+const MAPX=(()=>{const xs=[];let prev=null;for(const L of LEVELS){let x=L.lon;if(prev!==null){while(x-prev>180)x-=360;while(prev-x>180)x+=360;}xs.push(x);prev=x;}return xs;})();
+let mapLeg=0,mapVB=null,mapAnim=0;
+function legBox(k){
+  if(k<0)return {x:-25,y:-72,w:410,h:130};
+  const ids=[];for(let i=k*5;i<k*5+5;i++)ids.push(i);if(k>0)ids.push(k*5-1);
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const i of ids){x0=Math.min(x0,MAPX[i]);x1=Math.max(x1,MAPX[i]);y0=Math.min(y0,-LEVELS[i].lat);y1=Math.max(y1,-LEVELS[i].lat);}
+  let w=Math.max(14,x1-x0),h=Math.max(9,y1-y0);
+  const cx=(x0+x1)/2,cy=(y0+y1)/2;w*=1.45;h*=1.6;
+  const el=$('msvg'),asp=Math.max(0.5,(el.clientWidth||800)/(el.clientHeight||600));
+  if(w/h<asp)w=h*asp;else h=w/asp;
+  return {x:cx-w/2,y:cy-h/2,w,h};
+}
+function drawMap(){
+  const el=$('msvg'),vb=mapVB,u=vb.w/100,un=unlocked();
+  let s='<defs><radialGradient id="sea" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#efe2bd"/><stop offset="1" stop-color="#d9c38e"/></radialGradient>'+
+   '<filter id="rough"><feTurbulence baseFrequency="0.9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="0.25"/></filter></defs>';
+  s+='<rect x="-400" y="-200" width="1200" height="400" fill="url(#sea)"/>';
+  let g='';for(let x=-30;x<=390;x+=15)g+='M'+x+' -90V90';for(let y=-75;y<=75;y+=15)g+='M-40 '+y+'H400';
+  s+='<path d="'+g+'" stroke="#a88a52" stroke-width="'+(u*0.06)+'" stroke-dasharray="'+u*0.4+' '+u*0.4+'" opacity=".45" fill="none"/>';
+  const land=window.LAND_D||'';
+  s+='<g fill="#cdb17a" stroke="#6b4f2a" stroke-width="'+(u*0.12)+'" stroke-linejoin="round"><path d="'+land+'"/><path transform="translate(360,0)" d="'+land+'"/></g>';
+  const pts=LEVELS.map((Lv,i)=>MAPX[i]+','+(-Lv.lat));
+  const doneN=Math.min(un,LEVELS.length-1);
+  s+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#8a2a1a" stroke-width="'+(u*0.25)+'" stroke-dasharray="'+u*0.8+' '+u*0.6+'" opacity=".7"/>';
+  if(doneN>0)s+='<polyline points="'+pts.slice(0,doneN+1).join(' ')+'" fill="none" stroke="#b8341f" stroke-width="'+(u*0.45)+'" stroke-linecap="round"/>';
+  const labels=[];
+  LEVELS.forEach((Lv,i)=>{
+    const x=MAPX[i],y=-Lv.lat,st=prog.stars[i]||0,locked=i>un,cur=i===un&&!prog.stars[i];
+    const inLeg=mapLeg<0||Lv.leg===mapLeg||(i===mapLeg*5-1);
+    const r=(mapLeg<0?0.7:1.15)*u*(Lv.market?1.35:1);
+    const fill=locked?'#8f8774':st?'#e7b437':cur?'#d9452b':'#f3ead0';
+    s+='<g class="city" data-i="'+i+'" style="cursor:'+(locked?'default':'pointer')+'">';
+    s+='<circle cx="'+x+'" cy="'+y+'" r="'+(r*2.4)+'" fill="transparent"/>';
+    if(Lv.market)s+='<rect x="'+(x-r)+'" y="'+(y-r)+'" width="'+(r*2)+'" height="'+(r*2)+'" rx="'+(r*0.3)+'" fill="'+fill+'" stroke="#4a2c0e" stroke-width="'+(u*0.18)+'"/><path d="M'+(x-r*1.2)+' '+(y-r*0.6)+'L'+x+' '+(y-r*1.6)+'L'+(x+r*1.2)+' '+(y-r*0.6)+'Z" fill="#b8341f" stroke="#4a2c0e" stroke-width="'+(u*0.12)+'"/>';
+    else s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="#4a2c0e" stroke-width="'+(u*0.18)+'"/>';
+    if(Lv.idol)s+='<path d="M'+x+' '+(y-r*0.6)+'L'+(x+r*0.5)+' '+y+'L'+x+' '+(y+r*0.6)+'L'+(x-r*0.5)+' '+y+'Z" fill="'+(prog.idol[Lv.idol]?'#fff4b0':'#6b4f2a')+'"/>';
+    if(inLeg&&mapLeg>=0)labels.push({i,x,y,r,st,name:Lv.name,mk:!!Lv.market});
+    s+='</g>';
+  });
+  {
+    const fs=u*2.1,placed=[];
+    {const si0=Math.min(un,LEVELS.length-1),k0=(mapLeg<0?0.55:0.9)*u,sx0=MAPX[si0],sy0=-LEVELS[si0].lat-(mapLeg<0?2.2:3.4)*u;placed.push({x:sx0-3.2*k0,y:sy0-3.6*k0,w:6.4*k0,h:5.4*k0});}
+    for(const lb of labels){
+      const w=lb.name.length*fs*0.55,h=fs*1.1,gap=lb.r*1.6+(lb.mk?lb.r*0.8:0);
+      const opts=[[0,-gap-h*0.3],[0,gap+h*0.9],[w/2+gap,h*0.35],[-w/2-gap,h*0.35],[0,-gap-h*1.4],[0,gap+h*2]];
+      let best=opts[0];
+      for(const [dx,dy] of opts){const bx=lb.x+dx-w/2,by=lb.y+dy-h*0.85;if(!placed.some(p=>bx<p.x+p.w&&bx+w>p.x&&by<p.y+p.h&&by+h>p.y)){best=[dx,dy];break;}}
+      const tx=lb.x+best[0],ty=lb.y+best[1];placed.push({x:tx-w/2,y:ty-h*0.85,w,h});
+      s+='<text x="'+tx+'" y="'+ty+'" text-anchor="middle" font-size="'+fs+'" font-family="Georgia,serif" fill="#3a2410" stroke="#f3ead0" stroke-width="'+(u*0.5)+'" paint-order="stroke" font-weight="bold" pointer-events="none">'+lb.name+(lb.st?' <tspan fill="#b07a10" font-size="'+(fs*0.75)+'">'+'&#9733;'.repeat(lb.st)+'</tspan>':'')+'</text>';
+    }
+  }
+  const si=Math.min(un,LEVELS.length-1),sx=MAPX[si],sy=-LEVELS[si].lat-(mapLeg<0?2.2:3.4)*u;
+  const k=(mapLeg<0?0.55:0.9)*u;
+  s+='<g transform="translate('+sx+','+sy+') scale('+k+')" class="ship"><path d="M-3 0H3L2 1.6H-2Z" fill="#5a2e12"/><path d="M-0.2 -3.4V0" stroke="#3a2410" stroke-width=".25"/><path d="M0 -3.2L2 -0.6H0Z" fill="#f3ead0" stroke="#3a2410" stroke-width=".12"/><path d="M-0.4 -3L-2.2 -0.8H-0.4Z" fill="#e9d9ad" stroke="#3a2410" stroke-width=".12"/><path d="M-0.2 -3.4L1.2 -3.1L-0.2 -2.8Z" fill="#b8341f"/></g>';
+  s+='<g transform="translate('+(vb.x+vb.w-7*u)+','+(vb.y+vb.h-7*u)+') scale('+u+')" opacity=".75"><circle r="4.5" fill="#efe2bd" stroke="#6b4f2a" stroke-width=".25"/><path d="M0 -4L0.9 0L0 4L-0.9 0Z" fill="#6b4f2a"/><path d="M-4 0L0 0.9L4 0L0 -0.9Z" fill="#a88a52"/><text y="-4.8" text-anchor="middle" font-size="1.8" fill="#6b4f2a" font-family="Georgia,serif">N</text></g>';
+  el.innerHTML=s;
+  el.setAttribute('viewBox',vb.x+' '+vb.y+' '+vb.w+' '+vb.h);
+  el.querySelectorAll('.city').forEach(c=>c.onclick=()=>{
+    const i=+c.dataset.i;
+    if(i>unlocked()){toast('Keep travelling to reach '+LEVELS[i].name);return;}
+    if(mapLeg<0){mapGo(LEVELS[i].leg);return;}
+    showStart(i);
+  });
+  $('mtitle').textContent=mapLeg<0?'The whole journey':'Leg '+(mapLeg+1)+' of 16 \u00b7 '+LEGS[mapLeg];
+  $('mcoins').textContent='Coins '+prog.coins;
+  $('midol').textContent='Idol '+Object.keys(prog.idol||{}).length+'/4';
+  $('mprev').disabled=mapLeg===0;$('mnext').disabled=mapLeg===15;
+  $('mworld').textContent=mapLeg<0?'Back to leg':'Whole world';
+}
+function mapGo(k){
+  const from=mapVB||legBox(k);mapLeg=k;const to=legBox(k);const t0=performance.now();cancelAnimationFrame(mapAnim);
+  const step=now=>{const e=Math.min(1,(now-t0)/600),q=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;
+    mapVB={x:from.x+(to.x-from.x)*q,y:from.y+(to.y-from.y)*q,w:from.w+(to.w-from.w)*q,h:from.h+(to.h-from.h)*q};drawMap();if(e<1)mapAnim=requestAnimationFrame(step);};
+  mapAnim=requestAnimationFrame(step);
+}
+let lastLeg=0;
+function showMap(){
+  const resumable=G&&playing&&!over&&started;
+  if(resumable)playing=false;
+  $('overlay').hidden=true;$('overlay').classList.remove('mk');document.body.classList.remove('inmarket');
+  $('map').hidden=false;
+  $('mresume').hidden=!resumable;
+  if(resumable&&G)G.paused=true;
+  setScene(null);
+  const k=LEVELS[unlocked()].leg;
+  mapLeg=k;mapVB=legBox(k);drawMap();
+}
+$('mprev').onclick=()=>{if(mapLeg>0){lastLeg=mapLeg-1;mapGo(mapLeg-1);}else if(mapLeg<0)mapGo(lastLeg);};
+$('mnext').onclick=()=>{if(mapLeg<15&&mapLeg>=0){lastLeg=mapLeg+1;mapGo(mapLeg+1);}else if(mapLeg<0)mapGo(lastLeg);};
+$('mworld').onclick=()=>{if(mapLeg<0)mapGo(lastLeg);else{lastLeg=mapLeg;mapGo(-1);}};
+$('mresume').onclick=()=>{$('map').hidden=true;setScene(legScene(L.leg),'dim');playing=true;};
+$('msnd').onclick=()=>{muted=!muted;$('msnd').textContent='Sound: '+(muted?'off':'on');$('bSnd').textContent='Sound: '+(muted?'off':'on');ac();};
+window.addEventListener('resize',()=>{if(!$('map').hidden&&mapLeg!==null){mapVB=legBox(mapLeg);drawMap();}});
 
 /* input */
 function cellAt(e){
@@ -1383,7 +1781,7 @@ cv.addEventListener('pointermove',e=>{
 const up=()=>{down=null;};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
-$('bMenu').onclick=showMenu;
+$('bMenu').onclick=showMap;
 $('bHint').onclick=()=>{if(!G||over||!started||!quiet(G))return;showHint();idle=0;};
 $('bSnd').onclick=()=>{muted=!muted;$('bSnd').textContent='Sound: '+(muted?'off':'on');ac();};
 $('bHammer').onclick=()=>{if(!canPlay()||!prog.items.hammer)return;armed=armed==='hammer'?null:'hammer';if(armed)toast('Tap a gem to smash it');};
@@ -1444,7 +1842,7 @@ let last=0;
 function update(dt){
   idle+=dt;shake=Math.max(0,shake-dt*40);
   if(G&&(playing||over)&&L){
-    G.mult=(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure());
+    G.mult=(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure())*(has('sunstone')?1+0.05*Object.keys(prog.idol||{}).length:1);
     if(playing||over)worldStep(G,dt,Math.random);
     const evs=G.events.splice(0);
     for(const ev of evs)handleEvent(ev);
@@ -1565,8 +1963,8 @@ function frame(ts){
   const dt=Math.min(0.05,Math.max(0,(ts-last)/1000));last=ts;
   update(dt);draw(ts/1000);requestAnimationFrame(frame);
 }
-resize();showMenu();
-if(prog.refunded){setTimeout(()=>toast('Monkey totem retired - coins refunded'),400);delete prog.refunded;saveProg();}requestAnimationFrame(ts=>{last=ts;frame(ts);});
+resize();showMap();
+if(prog.migrated){setTimeout(()=>toast('Your coins and passports came along for the trip!'),500);delete prog.migrated;saveProg();}requestAnimationFrame(ts=>{last=ts;frame(ts);});
 </script>
 </body>
 </html>

@@ -1,17 +1,20 @@
-# Temple of the Sun
+# Around the World in 80 Matches
 
-A timed match-3 puzzle game in the spirit of *Legend of Montezuma*, in a single HTML file. No build step and nothing to install.
+A timed match-3 journey around the globe, in the spirit of *Legend of Montezuma* and *Around the World in 80 Days*. Plain HTML and JavaScript (`index.html` plus `land.js`, the map's coastline data): no build step, nothing to install.
 
 ## Play
 
-Open `index.html` in any modern browser, or use the GitHub Pages link for this repository. It works with a mouse or touch (iPad included).
+Use the GitHub Pages link for this repository, or open `index.html` in any modern browser. Works with a mouse or touch (iPad included).
 
 ## How it plays
 
-- Swap neighbouring gems to match 3 or more and reach each level's goals before the clock runs out.
-- **Specials:** match 4 for a line blaster, an L or T shape for a bomb, and 5 for a Sun gem that wipes a whole colour.
-- **Colour chains:** match the same colour again and again for bonus time, bombs, Sun gems and 2x points.
-- **Coins and totems:** clear coin gems to earn coins, then spend them in the Shop on six upgradeable totems, extra totem slots, Hammers and Hourglasses. Totems unlock as you progress; one fires when you make two or more matches of its colour in a row yourself (cascades don't count). Each level suggests totems that suit its goals.
-- **Obstacles:** ice (one or two layers), chains and boulders.
-- **World 2, the Jungle Temple:** spreading vines, fuse gems, and four idol-rescue levels where you sink a piece of the Golden Idol to the bottom of the board.
-- 25 levels across two worlds, with stars. Progress is saved in your browser.
+- **80 cities, 16 legs:** travel from London eastward through Europe, Egypt, India, Asia, the Pacific, South and Central America and the USA, then back home across the Atlantic. Progress is shown on a vintage world map.
+- **Match gems** to beat each city's goals before the clock runs out: score targets, gem tributes, and clearing obstacles that fit the place (ice in the Alps, boulders in the desert, vines in the jungle, fireworks fuses in Asia).
+- **Idol rescues:** four cities hide pieces of a Golden Idol that you sink to the bottom of the board.
+- **Magic passports:** each one is tied to a gem colour and releases its magic when you make two matches of that colour in a row (and again on every match while the streak lasts). Six passports, each upgradable to three stars.
+- **Markets** every five cities (Paris, Rome, the Grand Bazaar, Cairo, Mumbai, Bangkok's floating market, Tokyo, Rio's carnival and more), each with an illustrated scene. Markets are the only place to buy passports, travel cases, Hammers and Hourglasses, plus each city's local speciality.
+- **Coins** also boost your points during a city through the Treasure bonus.
+
+Progress is saved in your browser.
+
+*Map data: Natural Earth via the world-atlas package (public domain).*
