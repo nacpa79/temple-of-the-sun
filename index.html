@@ -599,6 +599,11 @@ function needStatus(G,L){
   if(n.vine)out.push({k:'vine',text:'Vines '+oc.vine,done:oc.vine===0});
   if(n.key)out.push({k:'key',text:G.keyFound?'Key found!':'Find the key',done:!!G.keyFound});
   if(n.coins){const h=Math.min(n.coins,G.coinsGot||0);out.push({k:'coins',text:h+' / '+n.coins+' coins',done:h>=n.coins});}
+  const st=G.st||{};
+  if(n.streak){const h=Math.min(n.streak,st.streak||0);out.push({k:'streak',text:'Streak '+h+' / '+n.streak,done:h>=n.streak});}
+  if(n.combo){const h=Math.min(n.combo,st.combo||0);out.push({k:'combo',text:'Combo x'+h+' / x'+n.combo,done:h>=n.combo});}
+  if(n.specials){const h=Math.min(n.specials,st.specials||0);out.push({k:'specials',text:h+' / '+n.specials+' specials',done:h>=n.specials});}
+  if(n.fires){const h=Math.min(n.fires,st.fires||0);out.push({k:'fires',text:h+' / '+n.fires+' magic',done:h>=n.fires});}
   if(n.smash){const h=Math.min(n.smash,G.smashed||0);out.push({k:'smash',text:h+' / '+n.smash+' crates',done:h>=n.smash});}
   if(n.idol){const got=G.idolsGot>=n.idol;out.push({k:'idol',text:got?'Rescued':(oc.idolDepth===null?'...':oc.idolDepth+' rows to go'),done:got});}
   return out;
@@ -698,6 +703,18 @@ const CHALLENGES={
  75:{type:'crates',title:'Burn the Ship!',story:'The Atlantic steamer is out of coal mid-ocean. You buy the ship from the furious captain and burn its own timbers for fuel. Smash every crate you can!',n:28},
  78:{type:'lock',title:'Arrested on the Docks!',story:'So close to home, and the detective finally arrests you! The key to the cell is under one of the crates. Find it and race for the London train!',n:12}
 };
+const SCORECH={
+ 4:{need:{streak:3},intro:'A scoring city! Build a colour streak of 3: match the same colour three times in a row with your own moves.'},
+ 19:{need:{streak:4}},
+ 24:{need:{specials:6},intro:'Make special gems: match 4 for a blaster, an L or T for a bomb, 5 for a Sun gem.'},
+ 34:{need:{fires:5},intro:'Release your passports\' magic 5 times. Carry passports whose colours you can keep matching!'},
+ 44:{need:{combo:8},intro:'Reach a combo of x8: keep matches landing less than a second apart.'},
+ 45:{showman:1,intro:'Streak Show! Points only count fully while you have a colour streak going: x1.5 during a streak, just x0.25 without one.'},
+ 49:{need:{fires:8}},
+ 59:{showman:1,need:{streak:5}},
+ 66:{need:{specials:9}},
+ 74:{need:{fires:10,streak:6}}
+};
 const TWINS={10:['Buda','Pest'],72:['Minneapolis','St. Paul']};
 const SHAPES={
  4:{name:'the Arc de Triomphe',m:["########","########","########","########","########","##....##","##....##","##....##"]},
@@ -789,11 +806,21 @@ function buildLevels(){
     else{
       let rate=has('rush')?44+12*d:34+16*d;
       if(L.colors===5)rate*=1.45;
+      if(nNeeds===0)rate*=1+0.35*Math.min(1,i/4);
       if(nNeeds>=1)rate*=0.8;if(nNeeds>=2)rate*=0.9;
       L.goal=Math.round(L.time*rate/100)*100;
     }
     for(const k of ['twin','basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
     if(MARKETS[i])L.market=MARKETS[i];
+    const SC=SCORECH[i];
+    if(SC){
+      L.need=Object.assign({},L.need&&Object.keys(L.need).length&&!L.need.color?{}:L.need,SC.need||{});
+      if(SC.showman){L.showman=1;}
+      L.scoreCh=1;
+      if(SC.intro&&!L.intro){L.intro=SC.intro;L.introIcon=null;}
+      else if(SC.intro){L.intro=SC.intro;L.introIcon=null;}
+      if(L.goal>0)L.goal=Math.round(L.goal*(SC.showman?0.85:0.9)/100)*100;
+    }
     if(TWINS[i]){
       L.twin=TWINS[i];L.o2=L.o?L.o.slice().reverse():null;L.p2=GOLDS[(GOLDS.indexOf(L.p)+3)%GOLDS.length];
       if(L.goal>0)L.goal=Math.round(L.goal*1.15/100)*100;
@@ -881,7 +908,7 @@ function V(){
   if(boards.length<2)return G;
   const a=boards[0],b=boards[1];
   return {grid:a.grid.concat(b.grid),collected:a.collected.map((v,i)=>v+b.collected[i]),idolsGot:(a.idolsGot||0)+(b.idolsGot||0),keyFound:a.keyFound||b.keyFound,
-    coinsGot:(a.coinsGot||0)+(b.coinsGot||0),smashed:(a.smashed||0)+(b.smashed||0),score:a.score+b.score,goldLeft:a.goldLeft+b.goldLeft,goldTotal:a.goldTotal+b.goldTotal};
+    coinsGot:(a.coinsGot||0)+(b.coinsGot||0),smashed:(a.smashed||0)+(b.smashed||0),score:a.score+b.score,goldLeft:a.goldLeft+b.goldLeft,goldTotal:a.goldTotal+b.goldTotal,st:a.st};
 }
 function tagAll(i){for(const arr of [parts,texts,effects,tfx])for(const o of arr)if(o.b===undefined)o.b=i;}
 let sel=null,down=null,hint=null,idle=0,shake=0,quietT=0,moveChecked=false,goalAt=-1,timeUpAt=-1;
@@ -1156,7 +1183,7 @@ const ICON={crate:()=>makeIcon(STONE,{crate:true}),key:()=>{if(iconCache.key)ret
 /* ---- side panel ---- */
 const hc={};
 function setText(id,v){if(hc[id]!==v){hc[id]=v;$(id).textContent=v;}}
-function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():n.k==='vine'?ICON.vine():n.k==='idol'?ICON.idol():n.k==='key'?ICON.key():n.k==='coins'?ICON.coin():n.k==='smash'?ICON.crate():ICON.stone();}
+function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():n.k==='vine'?ICON.vine():n.k==='idol'?ICON.idol():n.k==='key'?ICON.key():n.k==='coins'?ICON.coin():n.k==='smash'?ICON.crate():n.k==='fires'?passIcon(1):n.k==='streak'?makeIcon(3):n.k==='combo'?makeIcon(4,{sp:'H'}):n.k==='specials'?makeIcon(2,{sp:'B'}):ICON.stone();}
 function buildSide(){
   const ns=needStatus(V(),L);
   $('objs').innerHTML=ns.map((n,i)=>'<div class="chip" id="ob'+i+'"><img alt="" src="'+needIcon(n)+'"><span></span></div>').join('');
@@ -1200,7 +1227,7 @@ function hud(){
     pips[i].style.borderColor=on?COL[chainColor].l:'';
   }
   const tm=n?tot.find(T=>T.def.color===chainColor):null;
-  setText('ctxt',n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.power+'!':'')):'Match one colour repeatedly to chain');
+  setText('ctxt',(L.showman?(n>=2?'STREAK SHOW x1.5 | ':'Streak Show x0.25 - start a streak! | '):'')+(n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.power+'!':'')):'Match one colour repeatedly to chain'));
   $('cbar').style.width=n?Math.max(0,(1-chainT/CHAIN_WIN))*100+'%':'0';
   const fe=$('fever');if(fever>0){fe.hidden=false;setText('fever','2x '+Math.ceil(fever)+'s');}else fe.hidden=true;
   const tr=$('treas');if(started||levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
@@ -1262,6 +1289,7 @@ const tIcon=t=>passIcon(t.color);
 const TIMG={};
 function totemImg(def){if(!TIMG[def.id]){const im=new Image();im.src=tIcon(def);TIMG[def.id]=im;}return TIMG[def.id];}
 function fireTotem(T){
+  if(boards[0]&&boards[0].st&&started&&!over)boards[0].st.fires++;
   const tier=T.tier,d=T.def;T.flash=0.8;
   tfx.push({k:'tint',color:d.color,t:0,dur:0.5});
   tfx.push({k:'banner',color:d.color,def:d,name:d.power,t:0,dur:1.15});
@@ -1495,6 +1523,11 @@ function goalChips(Lv){
   if(n.idol)out.push('<div class="chip"><img alt="" src="'+ICON.idol()+'"><span>Bring the idol piece to the bottom</span></div>');
   if(n.key)out.push('<div class="chip"><img alt="" src="'+ICON.key()+'"><span>Find the key hidden under a crate</span></div>');
   if(n.coins)out.push('<div class="chip"><img alt="" src="'+ICON.coin()+'"><span>Collect '+n.coins+' coins</span></div>');
+  if(n.streak)out.push('<div class="chip"><img alt="" src="'+makeIcon(3)+'"><span>Build a colour streak of '+n.streak+'</span></div>');
+  if(n.combo)out.push('<div class="chip"><img alt="" src="'+makeIcon(4,{sp:'H'})+'"><span>Reach a combo of x'+n.combo+'</span></div>');
+  if(n.specials)out.push('<div class="chip"><img alt="" src="'+makeIcon(2,{sp:'B'})+'"><span>Make '+n.specials+' special gems</span></div>');
+  if(n.fires)out.push('<div class="chip"><img alt="" src="'+passIcon(1)+'"><span>Release passport magic '+n.fires+' times</span></div>');
+  if(Lv.showman)out.push('<div class="chip"><span>Streak Show: points x1.5 during a streak, x0.25 without</span></div>');
   if(n.smash)out.push('<div class="chip"><img alt="" src="'+ICON.crate()+'"><span>Smash '+n.smash+' crates</span></div>');
   if(n.vine)out.push('<div class="chip"><img alt="" src="'+ICON.vine()+'"><span>Clear all vines</span></div>');
   if(n.ice)out.push('<div class="chip"><img alt="" src="'+ICON.ice()+'"><span>Break all ice</span></div>');
@@ -1677,6 +1710,7 @@ function recommend(Lv){
   if(n.ice)add('eagle','it cracks a whole row of ice at once');
   if(n.color){const t=TOTEMS.find(x=>x.color===n.color[0]);add(t.id,'you\'ll be matching '+CNAME[n.color[0]]+' for the goal anyway, so it fires constantly');}
   if(!n.ice&&!n.chain&&!n.stone&&!n.color&&!n.idol){add('moon','it multiplies your score');add('jaguar','blasters and bombs pile up points');}
+  if(Lv.scoreCh||Lv.showman){add('skull','it repaints gems into your other passports\' colours, so streaks keep going');add('moon','it doubles points while your streak runs');add('jaguar','bombs and blasters set off huge combos');}
   if(prog.equip.length>=2)add('skull','it repaints gems into your other passports\' colours to keep streaks going');
   add('rain','extra time helps in any city');
   return out.filter(o=>{const t=TOTEMS.find(x=>x.id===o.id);return (prog.owned[t.id]||avail(t))&&t.color<nc;}).slice(0,3);
@@ -1786,6 +1820,7 @@ function beginLevel(i){
   if(L.twin){const G2=makeBoard(Object.assign({},L,{o:L.o2,p:L.p2||L.p}),Math.random);G2.coinRate=G.coinRate;G2.goldVal=G.goldVal;G2.comboWin=G.comboWin;boards.push(G2);}
   for(const b of boards)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=b.grid[r][c];if(!t)continue;t.y=r-N-r*0.15;t.fall=true;t.vy=0;}
   nextBoard=null;giftN=0;curB=0;selB=0;resize();
+  G.st={fires:0,streak:0,combo:0,specials:0};
   timeLeft=L.time+(has('watch')?5:0);started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
   tot=prog.equip.map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id],ch:0,flash:0}));
   over=false;playing=true;sel=null;down=null;hint=null;idle=0;quietT=0;moveChecked=false;goalAt=-1;timeUpAt=-1;armed=null;
@@ -1826,7 +1861,7 @@ function finish(win){
       (!last?'<button'+(L.market?'':' class="gold"')+' id="bNext">Travel to '+LEVELS[levelIdx+1].name+'</button>':'')+'<button id="bAgain">Replay</button><button id="bLv">Map</button></div>';
   }else{
     const miss=[];if(V().score<L.goal)miss.push('score '+V().score+' of '+L.goal);
-    needStatus(V(),L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.k==='key'?'the hidden key':['coins','smash'].includes(n.k)?n.text:n.text+' left'));
+    needStatus(V(),L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.k==='key'?'the hidden key':['coins','smash','streak','combo','specials','fires'].includes(n.k)?n.text:n.text+' left'));
     h='<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>Time\'s Up</h1><p>Still needed: '+miss.join(', ')+'.</p><p style="font-size:13px">You keep the coins you collected. Passports and the hourglass can help.</p>'+coinLine+'<div class="btns"><button class="gold" id="bAgain">Try again</button><button id="bLv">Map</button></div>';
   }
   h=h.replace('<div class="btns">',histLine(levelIdx)+'<div class="btns">');
@@ -2116,6 +2151,7 @@ function handleEvent(ev){
   else if(ev.type==='clear'){
     hint=null;idle=0;
     if(ev.removed.length)sfx.match(Math.min(ev.combo,8));
+    if(boards[0]&&boards[0].st&&started&&!over){const st=boards[0].st;st.combo=Math.max(st.combo,ev.combo);st.specials+=ev.spawns.length;}
     if(ev.fx.length||ev.spawns.length)sfx.special();
     if(ev.cracked.length)sfx.crack();
     if(ev.defused&&!over&&started){addTime(ev.defused);}
@@ -2133,6 +2169,7 @@ function handleEvent(ev){
       if(ev.chain.includes(chainColor))chainN++;
       else{const eqc=ev.chain.find(c=>tot.some(T=>T.def.color===c));chainColor=eqc!==undefined?eqc:ev.chain[0];chainN=1;}
       chainT=0;
+      if(boards[0]&&boards[0].st&&started)boards[0].st.streak=Math.max(boards[0].st.streak,chainN);
       if(chainN>=2)giveReward(chainN,chainColor);
       if(boards.length>1&&started)sendGift(1-curB,chainN>=2);
       if(started&&chainN>=2)for(const T of tot)if(T.def.color===chainColor)fireTotem(T);
@@ -2146,7 +2183,7 @@ function update(dt){
   idle+=dt;shake=Math.max(0,shake-dt*40);
   if(G&&(playing||over)&&L){
     let act=G,allQ=true;
-    const mult=(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure())*(has('sunstone')?1+0.05*Object.keys(prog.idol||{}).length:1);
+    const mult=(L.showman?(chainN>=2?1.5:0.25):1)*(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure())*(has('sunstone')?1+0.05*Object.keys(prog.idol||{}).length:1);
     boards.forEach((b,i)=>{
       G=b;curB=i;G.mult=mult;
       worldStep(G,dt,Math.random);
