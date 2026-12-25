@@ -474,8 +474,8 @@ function worldStep(G,dt,rng){
     if(Math.abs(a.x-a.tc)>0.004||Math.abs(a.y-a.tr)>0.004||Math.abs(b.x-b.tc)>0.004||Math.abs(b.y-b.tr)>0.004)continue;
     a.lock=false;b.lock=false;
     if(s.back){G.swaps.splice(i,1);continue;}
-    if(a.sp==='S'||b.sp==='S'||(a.sp&&b.sp)){G.swaps.splice(i,1);forceClear(G,a,b);}
-    else if(inRun(g,a)||inRun(g,b)){a.sw=true;b.sw=true;G.swaps.splice(i,1);}
+    if(a.sp==='S'||b.sp==='S'||(a.sp&&b.sp)){G.swaps.splice(i,1);G.events.push({type:'swapok'});forceClear(G,a,b);}
+    else if(inRun(g,a)||inRun(g,b)){a.sw=true;b.sw=true;G.swaps.splice(i,1);G.events.push({type:'swapok'});}
     else{swapCells(G,a,b);s.back=true;G.events.push({type:'bad'});}
   }
   fillColumns(G,rng);
@@ -618,7 +618,7 @@ const CITIES=[
  ['Lake Como',9.26,46.0,'ice,color','Glittering villas on a cold, clear morning.'],
  ['Venice',12.33,45.44,'chain','Boats are chained up along every canal.'],
  ['Rome',12.5,41.9,'chain,gold','All roads lead here, and so does the market.'],
- ['Amalfi',14.6,40.63,'chain,color','Lemon groves cling to the cliffs.'],
+ ['Budapest',19.04,47.5,'twin,chain','Two cities facing each other across the Danube, about to become one.'],
  ['Athens',23.73,37.98,'stone','Ancient ruins scatter boulders everywhere.'],
  ['Santorini',25.43,36.39,'stone,chain','White houses and blue domes above the sea.'],
  ['Ephesus',27.34,37.94,'stone,gold','A lost city of marble columns.'],
@@ -680,7 +680,7 @@ const CITIES=[
  ['San Francisco',-122.42,37.77,'gold,chain','Tall ships in the fog and gold rush treasure.'],
  ['Yellowstone',-110.59,44.43,'fuse,stone','Geysers erupt without warning!'],
  ['Rocky Mountains',-105.68,40.34,'ice2,stone','A snowy train ride through the peaks.'],
- ['Chicago',-87.63,41.88,'chain,fuse','Railroads meet at the windy city.'],
+ ['Minneapolis & St. Paul',-93.2,44.96,'twin,ice,chain','Twin river towns on the frozen Mississippi.'],
  ['Niagara Falls',-79.07,43.08,'ice,chain','The falls are frozen at the edges.'],
  ['New York',-74.0,40.71,'rush,ice,chain','Steamships, church spires and a great bridge rising over the river.'],
  ['Newfoundland',-55.7,48.9,'ice','Icebergs drift past the ship.'],
@@ -698,6 +698,7 @@ const CHALLENGES={
  75:{type:'crates',title:'Burn the Ship!',story:'The Atlantic steamer is out of coal mid-ocean. You buy the ship from the furious captain and burn its own timbers for fuel. Smash every crate you can!',n:28},
  78:{type:'lock',title:'Arrested on the Docks!',story:'So close to home, and the detective finally arrests you! The key to the cell is under one of the crates. Find it and race for the London train!',n:12}
 };
+const TWINS={10:['Buda','Pest'],72:['Minneapolis','St. Paul']};
 const SHAPES={
  4:{name:'the Arc de Triomphe',m:["########","########","########","########","########","##....##","##....##","##....##"]},
  9:{name:'the Colosseum',m:["..####..",".######.","###..###","###..###","###..###","###..###",".######.","..####.."]},
@@ -720,6 +721,7 @@ const INTRO={
  vine:['Vines tangle gems so they can\'t be moved or matched, and every few seconds they creep onto a neighbouring gem. Make matches next to them, or blast them, to cut them away.','vine'],
  idol:['A piece of an ancient Golden Idol! It can\'t be matched or moved, but it sinks as you clear gems beneath it. Bring it to the bottom row to rescue it. No score goal here: just beat the clock.','idol'],
  fuse:['Fireworks! A burning fuse appears on a gem every few seconds. Clear it before its countdown ends to defuse it for +1 second. If it blows, you lose 5 seconds.','fuse'],
+ twin:['Two cities, two boards! You must alternate: after a match on one board, your next move has to be on the other (the glowing one). Every match sends a gift across the river, and matching the same colour on both sides keeps your streak going.',null],
  rush:['A pure score rush. Chain colours, build combos and let your passports loose.',null]
 };
 const MASKS=[
@@ -790,8 +792,12 @@ function buildLevels(){
       if(nNeeds>=1)rate*=0.8;if(nNeeds>=2)rate*=0.9;
       L.goal=Math.round(L.time*rate/100)*100;
     }
-    for(const k of ['basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
+    for(const k of ['twin','basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
     if(MARKETS[i])L.market=MARKETS[i];
+    if(TWINS[i]){
+      L.twin=TWINS[i];L.o2=L.o?L.o.slice().reverse():null;L.p2=GOLDS[(GOLDS.indexOf(L.p)+3)%GOLDS.length];
+      if(L.goal>0)L.goal=Math.round(L.goal*1.15/100)*100;
+    }
     const SH=SHAPES[i];
     if(SH){
       L.shape=SH.m;L.shapeName=SH.name;
@@ -869,7 +875,15 @@ let G=null,L=null,levelIdx=0,timeLeft=0,started=false,playing=false,over=false,a
 const treasure=()=>Math.min(has('lei')?0.75:0.5,levelCoins*0.02);
 let chainColor=-1,chainN=0,chainT=0,fever=0,moonT=0,moonM=1,levelCoins=0,tot=[];
 const CHAIN_WIN=7;
-let cs=60,pad=12,dpr=1,W=0;
+let cs=60,pad=12,dpr=1,W=0,Hh=0,BW=0,GAPX=0,LBY=0;
+let boards=[],curB=0,nextBoard=null,giftN=0,selB=0;
+function V(){
+  if(boards.length<2)return G;
+  const a=boards[0],b=boards[1];
+  return {grid:a.grid.concat(b.grid),collected:a.collected.map((v,i)=>v+b.collected[i]),idolsGot:(a.idolsGot||0)+(b.idolsGot||0),keyFound:a.keyFound||b.keyFound,
+    coinsGot:(a.coinsGot||0)+(b.coinsGot||0),smashed:(a.smashed||0)+(b.smashed||0),score:a.score+b.score,goldLeft:a.goldLeft+b.goldLeft,goldTotal:a.goldTotal+b.goldTotal};
+}
+function tagAll(i){for(const arr of [parts,texts,effects,tfx])for(const o of arr)if(o.b===undefined)o.b=i;}
 let sel=null,down=null,hint=null,idle=0,shake=0,quietT=0,moveChecked=false,goalAt=-1,timeUpAt=-1;
 let parts=[],texts=[],effects=[];
 let muted=false,actx=null;
@@ -940,11 +954,12 @@ const sfx={
 /* layout */
 function resize(){
   const bw=$('boardwrap'),w=bw.clientWidth-4,h=bw.clientHeight-4;
-  const size=Math.max(200,Math.floor(Math.min(w,h,760)));
   dpr=Math.min(window.devicePixelRatio||1,3);
-  cs=size/8.4;pad=cs*0.2;W=size;
-  cv.style.width=size+'px';cv.style.height=size+'px';
-  cv.width=Math.round(size*dpr);cv.height=Math.round(size*dpr);
+  if(boards.length>1){const size=Math.max(150,Math.floor(Math.min(w/2.06,h/1.09,640)));BW=size;GAPX=Math.round(size*0.06);LBY=Math.round(size*0.09);W=size*2+GAPX;Hh=size+LBY;}
+  else{const size=Math.max(200,Math.floor(Math.min(w,h,760)));BW=size;GAPX=0;LBY=0;W=size;Hh=size;}
+  cs=BW/8.4;pad=cs*0.2;
+  cv.style.width=W+'px';cv.style.height=Hh+'px';
+  cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);
 }
 new ResizeObserver(resize).observe($('boardwrap'));
 window.addEventListener('resize',resize);
@@ -1143,7 +1158,7 @@ const hc={};
 function setText(id,v){if(hc[id]!==v){hc[id]=v;$(id).textContent=v;}}
 function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():n.k==='vine'?ICON.vine():n.k==='idol'?ICON.idol():n.k==='key'?ICON.key():n.k==='coins'?ICON.coin():n.k==='smash'?ICON.crate():ICON.stone();}
 function buildSide(){
-  const ns=needStatus(G,L);
+  const ns=needStatus(V(),L);
   $('objs').innerHTML=ns.map((n,i)=>'<div class="chip" id="ob'+i+'"><img alt="" src="'+needIcon(n)+'"><span></span></div>').join('');
   $('totems').innerHTML='';
   for(let i=0;i<prog.slots;i++){
@@ -1174,10 +1189,10 @@ function hud(){
   const ts=Math.max(0,Math.ceil(timeLeft));
   setText('tm',Math.floor(ts/60)+':'+String(ts%60).padStart(2,'0'));
   $('tmw').classList.toggle('warn',timeLeft<=10&&started&&playing);
-  setText('gd',String(G.goldLeft));
-  if(L.goal>0){$('gfill').style.width=(Math.min(1,G.score/L.goal)*100)+'%';setText('gtxt','Score '+G.score+' / '+L.goal);}
-  else if(!(L.need&&L.need.idol)){const ns=needStatus(G,L)[0];const pr=L.need.coins?Math.min(1,(G.coinsGot||0)/L.need.coins):L.need.smash?Math.min(1,(G.smashed||0)/L.need.smash):(G.keyFound?1:0);$('gfill').style.width=(pr*100)+'%';setText('gtxt',ns?ns.text:'');}
-  else{const d=obstacleCounts(G).idolDepth,st=G.idolStart||7;const pr=G.idolsGot?1:d===null?0:1-d/st;$('gfill').style.width=(pr*100)+'%';setText('gtxt',G.idolsGot?'Idol rescued!':'Bring the idol down: '+(d===null?'-':d)+' rows to go');}
+  setText('gd',String(V().goldLeft));
+  if(L.goal>0){$('gfill').style.width=(Math.min(1,V().score/L.goal)*100)+'%';setText('gtxt','Score '+V().score+' / '+L.goal);}
+  else if(!(L.need&&L.need.idol)){const ns=needStatus(V(),L)[0];const pr=L.need.coins?Math.min(1,(V().coinsGot||0)/L.need.coins):L.need.smash?Math.min(1,(V().smashed||0)/L.need.smash):(V().keyFound?1:0);$('gfill').style.width=(pr*100)+'%';setText('gtxt',ns?ns.text:'');}
+  else{const d=obstacleCounts(G).idolDepth,st=G.idolStart||7;const pr=V().idolsGot?1:d===null?0:1-d/st;$('gfill').style.width=(pr*100)+'%';setText('gtxt',V().idolsGot?'Idol rescued!':'Bring the idol down: '+(d===null?'-':d)+' rows to go');}
   const pips=$('cpips').children,n=chainN>0?chainN:0;
   for(let i=0;i<pips.length;i++){
     const on=i<Math.min(n,6);
@@ -1190,7 +1205,7 @@ function hud(){
   const fe=$('fever');if(fever>0){fe.hidden=false;setText('fever','2x '+Math.ceil(fever)+'s');}else fe.hidden=true;
   const tr=$('treas');if(started||levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
   const mo=$('moon');if(moonT>0){mo.hidden=false;setText('moon','Moon '+moonM+'x '+Math.ceil(moonT)+'s');}else mo.hidden=true;
-  needStatus(G,L).forEach((nd,i)=>{const el=$('ob'+i);if(!el)return;el.classList.toggle('done',nd.done);const sp=el.lastChild;const v=nd.done?'Done':nd.text;if(sp.textContent!==v)sp.textContent=v;});
+  needStatus(V(),L).forEach((nd,i)=>{const el=$('ob'+i);if(!el)return;el.classList.toggle('done',nd.done);const sp=el.lastChild;const v=nd.done?'Done':nd.text;if(sp.textContent!==v)sp.textContent=v;});
   setText('coinN',String(prog.coins+levelCoins));
   for(const T of tot){
     const on=chainN>0&&chainColor===T.def.color;
@@ -1221,6 +1236,16 @@ function placeSpecial(kind,color){
   tile.sp=kind;if(kind==='S')tile.t=-1;tile.born=true;
   burst(tile.x,tile.y,-1,16);effects.push({sp:'ring',r:tile.y,c:tile.x,t:0});
   return tile;
+}
+function sendGift(to,streak){
+  const from=curB,act=G;tagAll(from);
+  G=boards[to];curB=to;giftN++;
+  let msg;
+  if(streak){placeSpecial('B',-1);msg='Bomb from '+L.twin[from]+'!';}
+  else if(giftN%3===0){placeSpecial(Math.random()<0.5?'H':'V',-1);msg='Blaster from '+L.twin[from]+'!';}
+  else{const t=pickTiles(1,t=>t.t>=0&&!t.coin&&!t.ice&&!t.vine&&!t.sp)[0];if(t){t.coin=true;t.born=true;burst(t.x,t.y,-1,10,'#ffe08a');}msg='Coin from '+L.twin[from]+'!';}
+  texts.push({x:3.5,y:6.6,t:0,s:msg,big:false,col:'#ffe08a'});
+  tagAll(to);G=act;curB=from;
 }
 function giveReward(n,color){
   const r=reward(n);
@@ -1326,7 +1351,7 @@ function updateTfx(dt){
     if(f.k==='eagle'&&f.t>0&&f.t<f.dur){
       const p=f.from+(f.to-f.from)*(f.t/f.dur);
       const x=f.v?f.line:p,y=f.v?p:f.line;
-      if(x>-0.5&&x<7.5&&y>-0.5&&y<7.5)for(let i=0;i<2;i++)parts.push({x:x+0.5+(Math.random()-0.5)*0.6,y:y+0.5+(Math.random()-0.5)*0.6,vx:(Math.random()-0.5)*2,vy:Math.random()*2,life:0.6,t:0,col:Math.random()<0.5?'#ffd096':'#f28b25',sz:0.05+Math.random()*0.05});
+      if(x>-0.5&&x<7.5&&y>-0.5&&y<7.5)for(let i=0;i<2;i++)parts.push({b:f.b,x:x+0.5+(Math.random()-0.5)*0.6,y:y+0.5+(Math.random()-0.5)*0.6,vx:(Math.random()-0.5)*2,vy:Math.random()*2,life:0.6,t:0,col:Math.random()<0.5?'#ffd096':'#f28b25',sz:0.05+Math.random()*0.05});
     }
   }
   tfx=tfx.filter(f=>f.t<f.dur);
@@ -1334,7 +1359,7 @@ function updateTfx(dt){
 function drawTfx(time){
   const X=x=>pad+(x+0.5)*cs,Y=y=>pad+(y+0.5)*cs,bw=cs*8+pad*2;
   for(const f of tfx){
-    if(f.t<0)continue;
+    if(f.t<0||(f.b||0)!==curB)continue;
     const k=f.t/f.dur;
     ctx.save();
     switch(f.k){
@@ -1756,7 +1781,11 @@ function beginLevel(i){
   if(has('lucky'))G.coinRate=1/12;
   if(has('goldpan'))G.goldVal=60;
   if(has('samba'))G.comboWin=1.3;
-  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=G.grid[r][c];if(!t)continue;t.y=r-N-r*0.15;t.fall=true;t.vy=0;}
+  G.coinRate=G.coinRate;
+  boards=[G];
+  if(L.twin){const G2=makeBoard(Object.assign({},L,{o:L.o2,p:L.p2||L.p}),Math.random);G2.coinRate=G.coinRate;G2.goldVal=G.goldVal;G2.comboWin=G.comboWin;boards.push(G2);}
+  for(const b of boards)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=b.grid[r][c];if(!t)continue;t.y=r-N-r*0.15;t.fall=true;t.vy=0;}
+  nextBoard=null;giftN=0;curB=0;selB=0;resize();
   timeLeft=L.time+(has('watch')?5:0);started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
   tot=prog.equip.map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id],ch:0,flash:0}));
   over=false;playing=true;sel=null;down=null;hint=null;idle=0;quietT=0;moveChecked=false;goalAt=-1;timeUpAt=-1;armed=null;
@@ -1777,7 +1806,7 @@ function finish(win){
   if(over)return;
   over=true;playing=false;armed=null;
   let stars=0;const left=Math.ceil(Math.max(0,timeLeft));let bonus=0;const first=!prog.stars[levelIdx];
-  recordPlay(levelIdx,win,G.score,win?left:0);
+  recordPlay(levelIdx,win,V().score,win?left:0);
   if(win){
     stars=1+(timeLeft>=L.time*0.2?1:0)+(timeLeft>=L.time*0.4?1:0);
     G.score+=left*10;bonus=3+3*stars;
@@ -1792,12 +1821,12 @@ function finish(win){
     const idolMsg=L.idol?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Idol piece '+L.idol+' of 4 recovered!</b> '+(Object.keys(prog.idol).length>=4?'<b>All four pieces are yours: the Golden Idol is whole again!</b> Merchants everywhere will honour it: every market is now 10% cheaper.':'You now hold '+Object.keys(prog.idol).length+' of the 4 pieces of the Golden Idol. Rebuild it for 10% off at every market.')+'</div></div>':'';
     const last=levelIdx>=LEVELS.length-1;
     const mkMsg=L.market?'<div class="intro"><div><b>'+MARKET_INFO[L.market].title+' is open!</b> '+MARKET_INFO[L.market].tag+'.'+(first&&marketsReached()===1?' Markets are the only place to buy passports and travel goods, and you can come back to any market you\'ve reached from the map.':'')+'</div></div>':'';
-    h=(last?'<h1>Around the World!</h1><p class="blurb">You made it back to London: the wager is won!'+(prog.dayBonus&&prog.extraDay?' And thanks to the day you gained at the Date Line, you arrived a day early, just like Phileas Fogg: +150 coins!':'')+'</p>':'<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>City Conquered!</h1>')+'<div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+mkMsg+'<p>Score '+G.score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
+    h=(last?'<h1>Around the World!</h1><p class="blurb">You made it back to London: the wager is won!'+(prog.dayBonus&&prog.extraDay?' And thanks to the day you gained at the Date Line, you arrived a day early, just like Phileas Fogg: +150 coins!':'')+'</p>':'<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>City Conquered!</h1>')+'<div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+mkMsg+'<p>Score '+V().score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
       (L.market?'<button class="gold" id="bMk">Visit the market</button>':'')+
       (!last?'<button'+(L.market?'':' class="gold"')+' id="bNext">Travel to '+LEVELS[levelIdx+1].name+'</button>':'')+'<button id="bAgain">Replay</button><button id="bLv">Map</button></div>';
   }else{
-    const miss=[];if(G.score<L.goal)miss.push('score '+G.score+' of '+L.goal);
-    needStatus(G,L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.k==='key'?'the hidden key':['coins','smash'].includes(n.k)?n.text:n.text+' left'));
+    const miss=[];if(V().score<L.goal)miss.push('score '+V().score+' of '+L.goal);
+    needStatus(V(),L).filter(n=>!n.done).forEach(n=>miss.push(n.k==='color'?CNAME[n.t]+' '+n.text:n.k==='idol'?'idol piece ('+n.text+')':n.k==='key'?'the hidden key':['coins','smash'].includes(n.k)?n.text:n.text+' left'));
     h='<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>Time\'s Up</h1><p>Still needed: '+miss.join(', ')+'.</p><p style="font-size:13px">You keep the coins you collected. Passports and the hourglass can help.</p>'+coinLine+'<div class="btns"><button class="gold" id="bAgain">Try again</button><button id="bLv">Map</button></div>';
   }
   h=h.replace('<div class="btns">',histLine(levelIdx)+'<div class="btns">');
@@ -2001,11 +2030,12 @@ window.addEventListener('resize',()=>{if(!$('map').hidden&&mapLeg!==null){mapVB=
 
 /* input */
 function cellAt(e){
-  const rc=cv.getBoundingClientRect();
-  const x=(e.clientX-rc.left-pad)/cs,y=(e.clientY-rc.top-pad)/cs;
+  const rc=cv.getBoundingClientRect();let px=e.clientX-rc.left,bi=0;
+  if(boards.length>1&&px>BW+GAPX/2){bi=1;px-=BW+GAPX;}
+  const x=(px-pad)/cs,y=(e.clientY-rc.top-LBY-pad)/cs;
   const c=Math.floor(x),r=Math.floor(y);
   if(r<0||c<0||r>=N||c>=N)return null;
-  return [r,c];
+  return [r,c,bi];
 }
 const adjT=(a,b)=>Math.abs(a.r-b.r)+Math.abs(a.c-b.c)===1;
 const canPlay=()=>G&&playing&&!over&&started&&timeLeft>0;
@@ -2014,13 +2044,19 @@ cv.addEventListener('pointerdown',e=>{
   ac();idle=0;hint=null;
   if(!canPlay())return;
   const cell=cellAt(e);if(!cell)return;
+  if(boards.length>1){
+    const bi=cell[2];
+    if(armed!=='hammer'&&nextBoard!==null&&bi!==nextBoard){toast('Your next move is in '+L.twin[nextBoard]+'!');sfx.bad();return;}
+    if(selB!==bi)sel=null;
+    G=boards[bi];curB=bi;selB=bi;
+  }
   const t=G.grid[cell[0]][cell[1]];if(!t)return;
   if(armed==='hammer'){
     if(t.t===IDOL){toast('The idol can\'t be smashed - bring it down!');return;}
     if(!t.clr&&!t.lock){
       armed=null;prog.items.hammer--;saveProg();
       effects.push({sp:'ring',r:t.y,c:t.x,t:0});shake=6;sfx.special();
-      blastCells(G,[key(t.r,t.c)]);
+      blastCells(G,[key(t.r,t.c)]);tagAll(curB);
     }
     return;
   }
@@ -2043,7 +2079,7 @@ const up=()=>{down=null;};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 
 $('bMenu').onclick=showMap;
-$('bHint').onclick=()=>{if(!G||over||!started||!quiet(G))return;showHint();idle=0;};
+$('bHint').onclick=()=>{if(!G||over||!started||!quiet(G))return;if(boards.length>1){G=boards[nextBoard??0];curB=nextBoard??0;}showHint();idle=0;};
 $('bSnd').onclick=()=>{muted=!muted;$('bSnd').textContent='Sound: '+(muted?'off':'on');ac();};
 $('bHammer').onclick=()=>{if(!canPlay()||!prog.items.hammer)return;armed=armed==='hammer'?null:'hammer';if(armed)toast('Tap a gem to smash it');};
 $('bGlass').onclick=()=>{if(!canPlay()||!prog.items.glass)return;prog.items.glass--;saveProg();addTime(8);sfx.coin();};
@@ -2060,6 +2096,7 @@ function burst(c,r,t,n,colOverride){
 
 function handleEvent(ev){
   if(ev.type==='swap'){sfx.swap();}
+  else if(ev.type==='swapok'){if(boards.length>1)nextBoard=1-curB;}
   else if(ev.type==='bad'||ev.type==='blocked'){sfx.bad();}
   else if(ev.type==='key'){
     sfx.win();bigText({x:3.5,y:3,t:0,s:'The key!',big:true});
@@ -2097,6 +2134,7 @@ function handleEvent(ev){
       else{const eqc=ev.chain.find(c=>tot.some(T=>T.def.color===c));chainColor=eqc!==undefined?eqc:ev.chain[0];chainN=1;}
       chainT=0;
       if(chainN>=2)giveReward(chainN,chainColor);
+      if(boards.length>1&&started)sendGift(1-curB,chainN>=2);
       if(started&&chainN>=2)for(const T of tot)if(T.def.color===chainColor)fireTotem(T);
     }
   }
@@ -2107,12 +2145,20 @@ let last=0;
 function update(dt){
   idle+=dt;shake=Math.max(0,shake-dt*40);
   if(G&&(playing||over)&&L){
-    G.mult=(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure())*(has('sunstone')?1+0.05*Object.keys(prog.idol||{}).length:1);
-    if(playing||over)worldStep(G,dt,Math.random);
-    const evs=G.events.splice(0);
-    for(const ev of evs)handleEvent(ev);
-    if(sel&&(sel.clr||G.grid[sel.r][sel.c]!==sel))sel=null;
-    const q=quiet(G);
+    let act=G,allQ=true;
+    const mult=(fever>0?2:1)*(moonT>0?moonM:1)*(1+treasure())*(has('sunstone')?1+0.05*Object.keys(prog.idol||{}).length:1);
+    boards.forEach((b,i)=>{
+      G=b;curB=i;G.mult=mult;
+      worldStep(G,dt,Math.random);
+      const evs=G.events.splice(0);
+      for(const ev of evs)handleEvent(ev);
+      tagAll(i);
+      if(sel&&selB===i&&(sel.clr||G.grid[sel.r][sel.c]!==sel))sel=null;
+      b.q=quiet(G);if(!b.q)allQ=false;
+    });
+    if(boards.length>1&&nextBoard!==null)act=boards[nextBoard];
+    G=act;curB=Math.max(0,boards.indexOf(G));
+    const q=allQ,VV=V();
     if(playing&&!started&&q)started=true;
     if(playing&&!over&&started){
       timeLeft=Math.max(0,timeLeft-dt);
@@ -2120,18 +2166,16 @@ function update(dt){
       if(fever>0)fever=Math.max(0,fever-dt);
       if(moonT>0)moonT=Math.max(0,moonT-dt);
       for(const T of tot)if(T.flash>0)T.flash=Math.max(0,T.flash-dt);
-      if(G.goldLeft<=0&&!G.goldDone){G.goldDone=true;G.score+=500;addTime(8);toast('All gold claimed! +500 and +8 sec');}
-      if(levelWon(G,L)){if(goalAt<0)goalAt=G.time;if(G.time-goalAt>0.6)finish(true);}else goalAt=-1;
-      if(!over&&timeLeft<=0){if(timeUpAt<0)timeUpAt=G.time;if(q||G.time-timeUpAt>3){if(levelWon(G,L))finish(true);else if(prog.extraDay&&!G.usedDay)offerDay();else finish(false);}}
+      if(VV.goldLeft<=0&&!boards[0].goldDone){boards[0].goldDone=true;boards[0].score+=500;addTime(8);tagAll(curB);toast('All gold claimed! +500 and +8 sec');}
+      const won=levelWon(V(),L);
+      if(won){if(goalAt<0)goalAt=G.time;if(G.time-goalAt>0.6)finish(true);}else goalAt=-1;
+      if(!over&&timeLeft<=0){if(timeUpAt<0)timeUpAt=G.time;if(q||G.time-timeUpAt>3){if(levelWon(V(),L))finish(true);else if(prog.extraDay&&!G.usedDay)offerDay();else finish(false);}}
       if(!over&&timeLeft>0){
-        if(q){
-          quietT+=dt;
-          if(quietT>0.35&&!moveChecked){
-            moveChecked=true;
-            if(!findMoves(G.grid,true).length){toast('No moves - shuffling!');shuffleGrid(G,Math.random);hint=null;}
-          }
-          if(!hint&&idle>7)showHint();
-        }else{quietT=0;moveChecked=false;}
+        boards.forEach((b,i)=>{
+          if(b.q){b.qT=(b.qT||0)+dt;if(b.qT>0.35&&!b.mc){b.mc=true;if(!findMoves(b.grid,true).length){toast('No moves - shuffling!');shuffleGrid(b,Math.random);hint=null;}}}
+          else{b.qT=0;b.mc=false;}
+        });
+        if(q&&!hint&&idle>7)showHint();
       }
     }
   }
@@ -2143,8 +2187,29 @@ function update(dt){
 }
 
 function draw(time){
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,W,W);
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh||W);
+  if(!G)return;
+  const act=G;
+  (boards.length?boards:[G]).forEach((b,i)=>{G=b;curB=i;drawBoard(time,i*(BW+GAPX));});
+  G=act;curB=Math.max(0,boards.indexOf(act));
+  if(boards.length>1){
+    const bw=cs*8+pad*2;
+    boards.forEach((b,i)=>{
+      ctx.setTransform(dpr,0,0,dpr,0,LBY*dpr);
+      const ox=i*(BW+GAPX),on=playing&&!over&&started&&(nextBoard===null||nextBoard===i);
+      if(playing&&!over&&started&&!on){ctx.fillStyle='rgba(5,10,12,.42)';rr(ox,0,bw,bw,pad*1.2);ctx.fill();}
+      else if(on){ctx.save();ctx.strokeStyle='#ffe08a';ctx.lineWidth=3;ctx.shadowColor='#ffd34d';ctx.shadowBlur=12+8*Math.sin(time*4);rr(ox+1.5,1.5,bw-3,bw-3,pad*1.2);ctx.stroke();ctx.restore();}
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const label=(L.twin?L.twin[i]:'')+(on&&nextBoard!==null?'  \u2022 your move':'');ctx.font='bold '+Math.max(12,LBY*0.42)+'px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      const tw=ctx.measureText(label).width+24,lx=ox+bw/2,ly=LBY*0.48;
+      ctx.fillStyle=on?'#f3d77a':'#2a2a24';rr(lx-tw/2,ly-LBY*0.34,tw,LBY*0.68,LBY*0.34);ctx.fill();
+      ctx.fillStyle=on?'#2b1c00':'#cdbb7a';ctx.fillText(label,lx,ly+1);
+    });
+    ctx.setTransform(dpr,0,0,dpr,0,LBY*dpr);const gx=BW+GAPX/2;ctx.fillStyle='rgba(90,140,170,.35)';ctx.fillRect(gx-GAPX*0.35,cs*0.5,GAPX*0.7,bw-cs);
+  }
+}
+function drawBoard(time,ox){
+  ctx.setTransform(dpr,0,0,dpr,ox*dpr,LBY*dpr);
   if(!G)return;
   ctx.save();
   if(shake>0)ctx.translate((Math.random()-0.5)*shake*0.5,(Math.random()-0.5)*shake*0.5);
@@ -2204,6 +2269,7 @@ function draw(time){
     drawTile(t,pad+(t.x+0.5)*cs,pad+(t.y+0.5)*cs,sc,1-k*k,time);
   }
   for(const e of effects){
+    if((e.b||0)!==curB)continue;
     const k=e.t/0.5,x=pad+(e.c+0.5)*cs,y=pad+(e.r+0.5)*cs;
     ctx.save();ctx.globalAlpha=1-k;
     if(e.sp==='H'){ctx.fillStyle='#fff';ctx.fillRect(pad,y-cs*0.18*(1-k),cs*8,cs*0.36*(1-k));}
@@ -2221,11 +2287,13 @@ function draw(time){
   }
   drawTfx(time);
   for(const p of parts){
+    if((p.b||0)!==curB)continue;
     ctx.globalAlpha=Math.max(0,1-p.t/p.life);ctx.fillStyle=p.col;
     ctx.beginPath();ctx.arc(pad+p.x*cs,pad+p.y*cs,p.sz*cs,0,6.283);ctx.fill();
   }
   ctx.globalAlpha=1;
   for(const t of texts){
+    if((t.b||0)!==curB)continue;
     const k=t.t/1.1;
     ctx.save();ctx.globalAlpha=1-k*k;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold '+(t.big?cs*0.62:cs*0.34)+'px Georgia,serif';
