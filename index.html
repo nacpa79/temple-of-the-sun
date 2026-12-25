@@ -160,7 +160,9 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 .ac{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;font-size:13px;text-align:left}
 .ac .as{color:var(--gold);letter-spacing:2px;font-size:14px}.ac .as i{color:#3a4440;font-style:normal}
 .ac .at{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#9fb3a6}
-.ac.full{border-color:#c8a64a}.ac.lk{opacity:.4}
+.ac.full{border-color:#c8a64a}.ac.tk{opacity:.7;border-style:dashed}
+.ticket{margin:8px auto 12px;max-width:300px;background:#efe2bd;color:#3a2410;border:2px dashed #8a6a35;border-radius:8px;padding:10px;font-family:Georgia,serif;transform:rotate(-2deg);box-shadow:0 4px 0 #0006}
+.tk1{font-size:13px;letter-spacing:.15em;text-transform:uppercase}.tk2{font-size:24px;font-weight:bold;color:#8a1424}.tk3{font-size:11px;color:#6b4f2a}.ac.lk{opacity:.4}
 .hist{font-size:12px;color:#9fb3a6;margin:4px 0}
 .stwrap{overflow:auto;max-height:55vh;border:1px solid #3d4a44;border-radius:8px}
 .st{border-collapse:collapse;width:100%;font-size:12px}
@@ -880,6 +882,7 @@ const TOTEMS=[
  {id:'eagle',name:'Egyptian Passport',power:'Sandstorm',color:4,mk:4,fx:['Sweeps a whole row','Sweeps a row and a column','Sweeps two crosses'],best:'chains, ice and idols: sweeps whole lines'},
  {id:'serpent',name:'Indian Passport',power:'Monsoon Lightning',color:0,mk:5,fx:['3 lightning strikes, obstacles first','5 strikes','8 strikes'],best:'ice, boulders, vines and idols: the lightning aims at obstacles first'}
 ];
+const COOK_PRICE=60;
 const PRICE={unlock:35,up:[0,75,150],slot:[0,100,200],hammer:15,glass:20};
 const GATE={up:[0,3,7],slot:[0,2,6]};
 const MARKET_INFO={
@@ -903,6 +906,15 @@ const marketsReached=()=>{let n=0;for(let k=1;k<=15;k++)if(prog.stars[5*k-1])n++
 const cleared=()=>Object.keys(prog.stars).length;
 const has=id=>!!(prog.perks&&prog.perks[id]);
 const avail=t=>marketsReached()>=t.mk;
+const curLeg=()=>LEVELS[Math.min(unlocked(),LEVELS.length-1)].leg;
+const canRevisit=i=>has('cook')||LEVELS[i].leg>=curLeg();
+function gateCity(i,go){
+  if(canRevisit(i)){go();return;}
+  const p=prog,price=pr(COOK_PRICE);
+  showPanel('<div class="leg">Going back?</div><h1>'+LEVELS[i].name+'</h1><div class="ticket"><div class="tk1">Thomas Cook &amp; Son</div><div class="tk2">Circular Ticket</div><div class="tk3">No. 1872 &middot; Valid for any return journey</div></div><p>You\'ve already left '+LEGS[LEVELS[i].leg]+' behind. A Cook\'s Circular Ticket lets you double back to <b>any</b> city you\'ve visited, as often as you like, for the rest of the trip. Cities in your current leg are always free to replay.</p><div class="wallet">Coins: '+p.coins+'</div><div class="btns"><button class="gold" id="bCook"'+(p.coins<price?' disabled':'')+'>Buy the ticket ('+price+' coins)</button><button id="bCookNo">Not now</button></div>'+(p.coins<price?'<p style="font-size:13px">You need '+(price-p.coins)+' more coins.</p>':''));
+  $('bCookNo').onclick=()=>{$('overlay').hidden=true;};
+  $('bCook').onclick=()=>{if(p.coins<price)return;p.coins-=price;p.perks.cook=1;saveProg();sfx.totem();toast('Bon voyage! Go back anywhere you like.');go();};
+}
 const MAXITEM=5;
 
 let G=null,L=null,levelIdx=0,timeLeft=0,started=false,playing=false,over=false,armed=null;
@@ -1796,6 +1808,7 @@ function showMarket(key,back){
     h+='<div class="shoprow'+(p.equip.includes(t.id)?' eq':'')+'"><img alt="" src="'+tIcon(t)+'"><div class="si">'+info+'</div><div class="sb">'+btns+'</div></div>';
   });
   h+='<h2>Travel goods</h2>';
+  h+='<div class="shoprow spec"><div class="si"><b>Cook\'s Circular Ticket</b><br>Go back to any city you\'ve visited, as often as you like (one-time purchase)</div><div class="sb">'+(has('cook')?'<button disabled>Owned</button>':'<button data-a="cook"'+(p.coins<pr(COOK_PRICE)?' disabled':'')+'>Buy '+pr(COOK_PRICE)+'</button>')+'</div></div>';
   if(p.slots<3)h+='<div class="shoprow"><div class="si"><b>Travel case</b><br>Carry '+(p.slots+1)+' passports at once</div><div class="sb">'+(mr<GATE.slot[p.slots]?'<button disabled>At a later market</button>':'<button data-a="slot"'+(p.coins<pr(PRICE.slot[p.slots])?' disabled':'')+'>Buy '+pr(PRICE.slot[p.slots])+'</button>')+'</div></div>';
   h+='<div class="shoprow"><div class="si"><b>Hammer</b> (have '+p.items.hammer+')<br>Smash any one gem, ice layer or boulder</div><div class="sb"><button data-a="hammer"'+(p.coins<pr(PRICE.hammer)||p.items.hammer>=MAXITEM?' disabled':'')+'>Buy '+pr(PRICE.hammer)+'</button></div></div>';
   h+='<div class="shoprow"><div class="si"><b>Hourglass</b> (have '+p.items.glass+')<br>Adds 8 seconds when used</div><div class="sb"><button data-a="glass"'+(p.coins<pr(PRICE.glass)||p.items.glass>=MAXITEM?' disabled':'')+'>Buy '+pr(PRICE.glass)+'</button></div></div>';
@@ -1810,6 +1823,7 @@ function showMarket(key,back){
     else if(a==='slot'&&p.slots<3&&p.coins>=pr(PRICE.slot[p.slots])&&mr>=GATE.slot[p.slots]){p.coins-=pr(PRICE.slot[p.slots]);p.slots++;sfx.coin();}
     else if(a==='hammer'&&p.coins>=pr(PRICE.hammer)&&p.items.hammer<MAXITEM){p.coins-=pr(PRICE.hammer);p.items.hammer++;sfx.coin();}
     else if(a==='glass'&&p.coins>=pr(PRICE.glass)&&p.items.glass<MAXITEM){p.coins-=pr(PRICE.glass);p.items.glass++;sfx.coin();}
+    else if(a==='cook'&&!has('cook')&&p.coins>=pr(COOK_PRICE)){p.coins-=pr(COOK_PRICE);p.perks.cook=1;sfx.totem();toast('Cook\'s Circular Ticket bought!');}
     else if(a==='spec'&&M.spec&&p.coins>=pr(M.spec.price)&&!has(id)){p.coins-=pr(M.spec.price);p.perks[id]=1;sfx.totem();toast(M.spec.name+' bought!');}
     saveProg();showMarket(key,back);
   });
@@ -1972,7 +1986,7 @@ function drawMap(){
     const i=+c.dataset.i;
     if(i>unlocked()){toast('Keep travelling to reach '+LEVELS[i].name);return;}
     if(mapLeg<0){mapGo(LEVELS[i].leg);return;}
-    showStart(i);
+    gateCity(i,()=>showStart(i));
   });
   $('mtitle').textContent=travel?'Travelling to '+LEVELS[travel.to].name+'...':mapLeg<0?'The whole journey':'Leg '+(mapLeg+1)+' of 16 \u00b7 '+LEGS[mapLeg];
   $('mcoins').textContent='Coins '+prog.coins;
@@ -2069,7 +2083,8 @@ function showAll(){
       const Lv=LEVELS[i],s2=prog.stars[i]||0,locked=i>un;
       if(allFilter&&(s2===3||locked))continue;
       const tag=Lv.market?'Market':Lv.ch?'Challenge':Lv.twin?'Twin':Lv.shape?'Shaped':Lv.need&&Lv.need.idol?'Idol':(Lv.scoreCh||Lv.showman)?'Scoring':'';
-      row+='<button class="ac'+(locked?' lk':'')+(s2===3?' full':'')+'" data-i="'+i+'"'+(locked?' disabled':'')+'><span class="an">'+(i+1)+'. '+Lv.name+'</span><span class="as">'+(locked?'&#128274;':'&#9733;'.repeat(s2)+'<i>'+'&#9733;'.repeat(3-s2)+'</i>')+'</span>'+(tag?'<span class="at">'+tag+'</span>':'')+'</button>';
+      const tkt=!locked&&!canRevisit(i);
+      row+='<button class="ac'+(locked?' lk':'')+(tkt?' tk':'')+(s2===3?' full':'')+'" data-i="'+i+'"'+(locked?' disabled':'')+'><span class="an">'+(i+1)+'. '+Lv.name+'</span><span class="as">'+(locked?'&#128274;':'&#9733;'.repeat(s2)+'<i>'+'&#9733;'.repeat(3-s2)+'</i>')+'</span>'+(tkt?'<span class="at">Needs Cook\'s ticket</span>':'')+(tag?'<span class="at">'+tag+'</span>':'')+'</button>';
     }
     if(row)h+='<div class="aleg">Leg '+(k+1)+' &middot; '+LEGS[k]+'</div><div class="arow">'+row+'</div>';
   }
@@ -2077,7 +2092,7 @@ function showAll(){
   showPanel(h);
   $('bAllF').onclick=()=>{allFilter=!allFilter;showAll();};
   $('bAllClose').onclick=()=>{$('overlay').hidden=true;};
-  $('panel').querySelectorAll('.ac[data-i]').forEach(b=>b.onclick=()=>showStart(+b.dataset.i));
+  $('panel').querySelectorAll('.ac[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gateCity(i,()=>showStart(i));});
 }
 $('mall').onclick=showAll;
 $('mreset').onclick=()=>{
