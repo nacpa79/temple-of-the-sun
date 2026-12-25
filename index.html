@@ -171,6 +171,7 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 #map{position:fixed;}
 #msvg{flex:1;min-height:0;width:100%;display:block;touch-action:manipulation}
 #msvg .city:hover circle,#msvg .city:hover rect{filter:brightness(1.15)}
+.mfoot #mreset{margin-left:auto;opacity:.8;font-size:13px}
 .mfoot{display:flex;gap:8px;justify-content:center;padding:8px;background:linear-gradient(#24190c,#3a2a16);border-top:2px solid #8a6a35;flex-wrap:wrap}
 #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#000b;color:var(--gold);padding:10px 18px;border-radius:12px;font-size:18px;letter-spacing:.06em;pointer-events:none;opacity:0;transition:opacity .3s;z-index:20;border:1px solid #8a7a45;white-space:nowrap}
 #toast.on{opacity:1}
@@ -179,7 +180,7 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
   <div class="mhead"><div class="mt"><div class="mlogo">Around the World in 80 Matches</div><div id="mtitle"></div></div><div class="row"><span class="chip" id="mcoins"></span><span class="chip" id="midol"></span><button id="msnd">Sound: on</button></div></div>
   <svg id="msvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><g id="mstatic"></g><g id="mdyn"></g></svg>
   <div id="arrive"></div>
-  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button></div>
+  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button><button id="mreset">Reset progress</button></div>
 </div>
 <div id="toast"></div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
@@ -1910,6 +1911,15 @@ function showMap(){
 $('mprev').onclick=()=>{if(mapLeg>0){lastLeg=mapLeg-1;mapGo(mapLeg-1);}else if(mapLeg<0)mapGo(lastLeg);};
 $('mnext').onclick=()=>{if(mapLeg<15&&mapLeg>=0){lastLeg=mapLeg+1;mapGo(mapLeg+1);}else if(mapLeg<0)mapGo(lastLeg);};
 $('mworld').onclick=()=>{if(mapLeg<0)mapGo(lastLeg);else{lastLeg=mapLeg;mapGo(-1);}};
+$('mreset').onclick=()=>{
+  showPanel('<h1>Start Over?</h1><p>This erases all your stars, coins, passports, travel goods, idol pieces and your Extra Day, and sends you back to London. It can\'t be undone.</p><div class="btns"><button id="bRstNo" class="gold">Keep my progress</button><button id="bRstYes">Yes, reset everything</button></div>');
+  $('bRstNo').onclick=()=>{$('overlay').hidden=true;};
+  $('bRstYes').onclick=()=>{
+    try{localStorage.removeItem('travel80V1');localStorage.removeItem('templeSunV3');}catch(e){}
+    prog=loadProg();delete prog.migrated;saveProg();G=null;L=null;playing=false;over=true;
+    $('overlay').hidden=true;showMap();toast('Progress reset - bon voyage!');
+  };
+};
 $('mresume').onclick=()=>{$('map').hidden=true;setScene(legScene(L.leg),'dim');playing=true;};
 $('msnd').onclick=()=>{muted=!muted;$('msnd').textContent='Sound: '+(muted?'off':'on');$('bSnd').textContent='Sound: '+(muted?'off':'on');ac();};
 window.addEventListener('resize',()=>{if(!$('map').hidden&&mapLeg!==null){mapVB=legBox(mapLeg);drawMap();}});
