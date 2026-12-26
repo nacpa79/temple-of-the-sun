@@ -143,6 +143,7 @@ canvas{touch-action:none;display:block}
 #bg svg{width:100%;height:100%;display:block}
 #bg.dim{opacity:.42;filter:saturate(.85)}
 #bg.full{opacity:1}
+#bg.dim.art{opacity:.7;filter:none}
 #bg img.art{width:100%;height:100%;object-fit:cover;display:block}
 .slam{margin:2px 0 4px}
 .slam svg{width:110px;height:110px;transform:rotate(-14deg);animation:slam .55s cubic-bezier(.3,1.6,.5,1) .25s both;filter:drop-shadow(0 2px 0 #0004)}
@@ -211,6 +212,8 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 .calendar .flip{animation:cflip 1.2s ease-out}
 @keyframes cflip{0%{transform:rotateX(90deg)}60%{transform:rotateX(-15deg)}100%{transform:rotateX(0)}}
 #map{position:fixed;}
+#rmap{flex:1;min-height:0;width:100%;background:radial-gradient(ellipse at center,#4a3218,#1a110a 75%)}
+.stat{text-shadow:0 1px 3px #000,0 0 8px #000}#rmap[hidden]{display:none}#rmap svg{width:100%;height:100%;display:block}.rmed{cursor:pointer}.rmed.lk{cursor:default;opacity:.8}.rmed:hover>circle{filter:brightness(1.12)}
 #msvg{flex:1;min-height:0;width:100%;display:block;touch-action:manipulation}
 #msvg .city:hover circle,#msvg .city:hover rect{filter:brightness(1.15)}
 .mfoot #mjour{margin-left:auto;font-size:13px}
@@ -224,6 +227,7 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 <div id="map" hidden>
   <div class="mhead"><div class="mt"><div class="mlogo">Around the World in 80 Matches</div><div id="mtitle"></div></div><div class="row"><span class="chip" id="mcoins"></span><span class="chip" id="midol"></span><button id="msnd">Sound: on</button></div></div>
   <svg id="msvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><g id="mstatic"></g><g id="mdyn"></g></svg>
+  <div id="rmap" hidden></div>
   <div id="arrive"></div>
   <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button><button id="mjour">Journal</button><button id="mall">All cities</button><button id="mstats">Level stats</button><button id="mreset">Reset progress</button></div>
 </div>
@@ -1761,12 +1765,12 @@ function sceneSVG(key){
 }
 let sceneKey=null;
 /* painted art: city index -> image file (added as artwork arrives) */
-const ART={};
+const ART={5:'art/geneva.jpg',6:'art/zermatt.jpg',7:'art/lake-como.jpg',8:'art/venice.jpg',9:'art/rome.jpg'};
 const cityScene=i=>ART[i]?'art:'+i:legScene(LEVELS[i].leg);
 function setScene(key,mode){
   const bg=$('bg');
   if(key!==sceneKey){bg.innerHTML=!key?'':key.startsWith('art:')?'<img class="art" alt="" src="'+ART[+key.slice(4)]+'">':sceneSVG(key);sceneKey=key;}
-  bg.className=mode==='full'?'full':'dim';
+  bg.className=(mode==='full'?'full':'dim')+(key&&key.startsWith('art:')?' art':'');
 }
 
 function recommend(Lv){
@@ -2047,7 +2051,70 @@ function drawMap(){
   $('midol').textContent='Idol '+Object.keys(prog.idol||{}).length+'/4'+(prog.extraDay?' \u00b7 Extra Day':'');
   $('mprev').disabled=mapLeg===0||!!travel;$('mnext').disabled=mapLeg===15||!!travel;$('mworld').disabled=!!travel;
   $('mworld').textContent=mapLeg<0?'Back to leg':'Whole world';
+  updRegion();
 }
+/* ---------- illustrated regional maps ---------- */
+const REGION_ART={
+ 1:{img:'art/map-alps-italy.jpg',w:1600,h:1200,
+   pts:{5:[128,282],6:[470,262],7:[748,452],8:[1378,470],9:[1052,980]},
+   from:{5:[[16,300],[128,282]]},
+   seg:{6:[[128,282],[175,300],[290,325],[390,300],[470,262]],
+        7:[[470,262],[555,300],[610,365],[680,430],[748,452]],
+        8:[[748,452],[830,505],[960,492],[1120,468],[1280,490],[1378,470]],
+        9:[[1378,470],[1280,565],[1165,640],[1085,700],[975,790],[880,885],[960,960],[1052,980]]}}
+};
+let rKey='';
+function pathAt(P,e){
+  const L=[0];for(let k=1;k<P.length;k++)L.push(L[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
+  const d=L[L.length-1]*e;let k=1;while(k<P.length-1&&L[k]<d)k++;
+  const f=(d-L[k-1])/Math.max(1e-6,L[k]-L[k-1]);
+  return [P[k-1][0]+(P[k][0]-P[k-1][0])*f,P[k-1][1]+(P[k][1]-P[k-1][1])*f,P[k][0]<P[k-1][0]];
+}
+function updRegion(){
+  const R=REGION_ART[mapLeg],rm=$('rmap');
+  const tIn=travel&&R&&R.pts[travel.to]&&(R.pts[travel.from]||R.from[travel.to]);
+  const on=!!R&&(!travel||tIn);
+  rm.hidden=!on;$('msvg').style.display=on?'none':'';
+  if(!on){rKey='';return;}
+  const un=unlocked(),ids=Object.keys(R.pts).map(Number);
+  const key=mapLeg+'|'+un+'|'+ids.map(i=>prog.stars[i]||0).join('')+'|'+(travel?travel.from+'>'+travel.to:'');
+  if(key!==rKey){
+    rKey=key;
+    let s='<svg viewBox="0 0 '+R.w+' '+R.h+'" preserveAspectRatio="xMidYMid meet"><image href="'+R.img+'" width="'+R.w+'" height="'+R.h+'"/>';
+    const doneTo=travel?travel.from:un;
+    for(const i of ids){const P=R.seg[i];if(P&&i<=doneTo)s+='<polyline points="'+P.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#b8341f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 16" opacity=".9"/>';}
+    for(const i of ids){
+      const [x,y]=R.pts[i],Lv=LEVELS[i],st=prog.stars[i]||0,locked=i>un&&!(travel&&travel.to===i),cur=i===un&&!st&&!travel;
+      const tk=!locked&&!canRevisit(i);
+      s+='<g class="rmed'+(locked?' lk':'')+'" data-i="'+i+'" transform="translate('+x+','+y+')">';
+      if(cur)s+='<circle r="46" fill="none" stroke="#d9452b" stroke-width="7"><animate attributeName="r" values="46;80" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle>';
+      if(Lv.market)s+='<path d="M-58 -40 L0 -78 L58 -40 Z" fill="#b8341f" stroke="#3a2410" stroke-width="4"/><path d="M-38 -40 L-14 -66 L-10 -40Z M10 -40 L14 -66 L38 -40Z" fill="#f3ead0"/>';
+      s+='<circle r="46" fill="'+(locked?'#7d7564':'url(#brass)')+'" stroke="#3a2410" stroke-width="5"/><circle r="36" fill="'+(locked?'#9a927f':st?'#f6d77a':cur?'#e9c66a':'#efe2bd')+'" stroke="#6b4f2a" stroke-width="3"/>';
+      s+='<text y="13" text-anchor="middle" font-family="Georgia,serif" font-size="36" font-weight="bold" fill="#3a2410">'+(locked?'?':i+1)+'</text>';
+      if(Lv.idol)s+='<path d="M30 -30l10 10-10 10-10-10z" fill="'+(prog.idol[Lv.idol]?'#fff4b0':'#6b4f2a')+'" stroke="#3a2410" stroke-width="2"/>';
+      const lbl=Lv.name+(tk?' (ticket)':'');
+      s+='<text y="86" text-anchor="middle" font-family="Georgia,serif" font-size="40" font-weight="bold" fill="#3a2410" stroke="#f3ead0" stroke-width="10" paint-order="stroke">'+lbl+'</text>';
+      s+='<text y="128" text-anchor="middle" font-size="34" fill="#c8941e" stroke="#3a2410" stroke-width="3" paint-order="stroke" letter-spacing="4">'+(locked?'':'\u2605'.repeat(st)+'<tspan fill="#f3ead0" opacity=".85">'+'\u2605'.repeat(3-st)+'</tspan>')+'</text>';
+      s+='</g>';
+    }
+    s+='<g id="rveh"></g><defs><radialGradient id="brass" cx=".35" cy=".3"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".6" stop-color="#c8941e"/><stop offset="1" stop-color="#7a5212"/></radialGradient></defs></svg>';
+    rm.innerHTML=s;
+    rm.querySelectorAll('.rmed').forEach(g=>g.onclick=()=>{
+      if(travel){travel.skip=true;return;}
+      const i=+g.dataset.i;
+      if(i>unlocked()){toast('Keep travelling to reach '+LEVELS[i].name);return;}
+      gateCity(i,()=>showStart(i));
+    });
+  }
+  const v=$('rveh');
+  if(travel){
+    const P=R.seg[travel.to]&&R.pts[travel.from]?R.seg[travel.to]:R.from[travel.to];
+    const e=travel.t<.5?2*travel.t*travel.t:1-Math.pow(-2*travel.t+2,2)/2;
+    const [x,y,left]=pathAt(P,e);
+    v.innerHTML='<polyline points="'+P.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#b8341f" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 16" opacity=".35"/><g transform="translate('+x+','+(y-26)+') scale('+(left?-1:1)+',1)">'+vehicle(travel.mode,16)+'</g>';
+  }else v.innerHTML='';
+}
+
 function travelTo(i,done){
   if(i<=0||i>=LEVELS.length){done();return;}
   $('overlay').hidden=true;$('overlay').classList.remove('mk');document.body.classList.remove('inmarket');
