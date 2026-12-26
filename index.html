@@ -857,6 +857,16 @@ function buildLevels(){
     if(has('rush')){L.need={};L.p=pick([GOLDS[3],GOLDS[4],GOLDS[5],GOLDS[7]]);}
     if(has('color')){const t=Math.floor(rng()*L.colors);L.need.color=[t,26+Math.round(20*d)];}
     if(has('gold'))L.p=pick([GOLDS[3],GOLDS[4],GOLDS[7]]);
+    {/* keep enough open squares to play: at most a quarter of the board blocked */
+      const SHm=SHAPES[i]&&SHAPES[i].m,inS=(r,c)=>!SHm||SHm[r][c]==='#';
+      let cells=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(inS(r,c))cells++;
+      const dc=o[0].indexOf('D'),blk=[];
+      for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(inS(r,c)&&o[r][c]!=='.')blk.push([r,c]);
+      const cap=Math.round(cells*0.2);let n=blk.length;
+      const rem=blk.filter(([r,c])=>c!==dc&&c<4);
+      while(n>cap&&rem.length){const [r,c]=rem.splice(Math.floor(rng()*rem.length),1)[0];
+        for(const cc of [c,7-c])if(o[r][cc]!=='.'&&cc!==dc&&inS(r,cc)){o[r][cc]='.';n--;}}
+    }
     if(o.some(r=>r.some(ch=>ch!=='.')))L.o=o.map(r=>r.join(''));
     const DS=DESIGNS[i];
     if(DS){L.o=DS.o.slice();L.p=DS.p;if(DS.colors)L.colors=DS.colors;L.design=DS.title;L.blurb=DS.blurb;}
@@ -865,7 +875,7 @@ function buildLevels(){
     if(idol)L.goal=0;
     else{
       let rate=(55+140*d)*(has('rush')?1.15:1)*(0.8+0.2*Math.min(1,i/4));
-      if(L.colors===5)rate*=1.2;
+      if(L.colors===5&&!L.c5cap)rate*=1.2;
       if(nNeeds>=1)rate*=0.6;if(nNeeds>=2)rate*=0.9;
       L.goal=Math.round(L.time*rate/100)*100;
     }
@@ -889,7 +899,7 @@ function buildLevels(){
       L.shape=SH.m;L.shapeName=SH.name;
       if(L.o)L.o=L.o.map((row,r)=>[...row].map((ch,c)=>SH.m[r][c]==='#'?ch:'.').join(''));
       const cells=SH.m.join('').split('').filter(ch=>ch==='#').length;
-      let boost=1;if(cells<54&&L.colors===6){L.colors=5;boost=1.4;if(L.need.color&&L.need.color[0]>4)L.need.color[0]=0;}
+      let boost=1;if(cells<54&&(L.colors===6||L.c5cap)){L.colors=5;boost=1.4;if(L.need.color&&L.need.color[0]>4)L.need.color[0]=0;}
       if(L.goal>0)L.goal=Math.round(L.goal*boost*(0.35+0.65*cells/64)/100)*100;
       if(!L.intro){L.intro='This board is shaped like '+SH.name+'! Gems fall straight through any gaps in the shape.';L.introIcon=null;}
     }
