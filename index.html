@@ -1829,6 +1829,7 @@ function showStart(i){
   levelIdx=i;const Lv=LEVELS[i];
   if(i===5&&!prog.genevaCh&&!prog.genevaSkip){showCustoms();return;}
   let gift='';
+  if(i===5&&prog.genevaCh)gift='<p style="font-size:13px"><button id="bCust">Replay the Swiss Customs challenge</button></p>';
   if(i===5&&!prog.genevaCh)gift='<div class="intro"><div><b>Swiss Customs</b> still has two hammers waiting for you. <button id="bCust">Try the customs challenge</button></div></div>';
   $('map').hidden=true;
   setScene(cityScene(i),'dim');
