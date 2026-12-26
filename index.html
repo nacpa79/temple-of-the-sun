@@ -782,7 +782,7 @@ const INTRO={
  vine:['Vines tangle gems so they can\'t be moved or matched, and every few seconds they creep onto a neighbouring gem. Make matches next to them, or blast them, to cut them away.','vine'],
  idol:['A piece of an ancient Golden Idol! It can\'t be matched or moved, but it sinks as you clear gems beneath it. Bring it to the bottom row to rescue it. No score goal here: just beat the clock.','idol'],
  fuse:['Fireworks! A burning fuse appears on a gem every few seconds. Clear it before its countdown ends to defuse it for +1 second. If it blows, you lose 5 seconds.','fuse'],
- twin:['Two cities, two boards! You must alternate: after a match on one board, your next move has to be on the other (the glowing one). Every match sends a gift across the river, and matching the same colour on both sides keeps your streak going.',null],
+ twin:['Two cities, two boards! You must alternate: after each move the view swings across the river to the other city, and that is where your next move goes. Every match sends a gift across the river, and matching the same colour on both sides keeps your streak going.',null],
  rush:['A pure score rush. Chain colours, build combos and let your passports loose.',null]
 };
 const MASKS=[
@@ -811,6 +811,9 @@ const GOLDS=[
 ];
 /* hand-designed boards: o = obstacles, p = golden tiles */
 const DESIGNS={
+ 10:{title:'Across the Danube',blurb:'Two cities facing each other across the river. Play one, then the other.',
+  o:["........","..c..c..","........","....c...","........","..c..c..","........","........"],
+  p:["........","........","..####..","..####..","..####..","........","........","........"]},
  5:{title:'The Frozen Lake',blurb:'The lake has frozen solid along the shore. Break the ice from the bank.',
   o:["........","........","........","........","........","..iiii..","..iiii..","........"],
   p:["........","........","........","........","........","..####..",".######.","........"]},
@@ -988,7 +991,7 @@ const treasure=()=>Math.min(has('lei')?0.75:0.5,levelCoins*0.02);
 let chainColor=-1,chainN=0,chainT=0,fever=0,moonT=0,moonM=1,levelCoins=0,tot=[];
 const CHAIN_WIN=7;
 let cs=60,pad=12,dpr=1,W=0,Hh=0,BW=0,GAPX=0,LBY=0;
-let boards=[],curB=0,nextBoard=null,giftN=0,selB=0;
+let boards=[],curB=0,nextBoard=null,giftN=0,selB=0,viewB=0,flipAt=0,slideT=1,slideFrom=0,nowT=0;
 function V(){
   if(boards.length<2)return G;
   const a=boards[0],b=boards[1];
@@ -1067,7 +1070,7 @@ const sfx={
 function resize(){
   const bw=$('boardwrap'),w=bw.clientWidth-4,h=bw.clientHeight-4;
   dpr=Math.min(window.devicePixelRatio||1,3);
-  if(boards.length>1){const size=Math.max(150,Math.floor(Math.min(w/2.06,h/1.09,640)));BW=size;GAPX=Math.round(size*0.06);LBY=Math.round(size*0.09);W=size*2+GAPX;Hh=size+LBY;}
+  if(boards.length>1){const size=Math.max(200,Math.floor(Math.min(w,h/1.08,760)));BW=size;GAPX=0;LBY=Math.round(size*0.08);W=size;Hh=size+LBY;}
   else{const size=Math.max(200,Math.floor(Math.min(w,h,760)));BW=size;GAPX=0;LBY=0;W=size;Hh=size;}
   cs=BW/8.4;pad=cs*0.2;
   cv.style.width=W+'px';cv.style.height=Hh+'px';
@@ -1935,7 +1938,7 @@ function beginLevel(i,Lx){
   boards=[G];
   if(L.twin){const G2=makeBoard(Object.assign({},L,{o:L.o2,p:L.p2||L.p}),Math.random);G2.coinRate=G.coinRate;G2.goldVal=G.goldVal;G2.comboWin=G.comboWin;boards.push(G2);}
   for(const b of boards)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=b.grid[r][c];if(!t)continue;t.y=r-N-r*0.15;t.fall=true;t.vy=0;}
-  nextBoard=null;giftN=0;curB=0;selB=0;resize();
+  nextBoard=null;giftN=0;curB=0;selB=0;viewB=0;slideT=1;flipAt=0;resize();
   G.st={fires:0,streak:0,combo:0,specials:0};
   timeLeft=L.time+(has('watch')&&!L.practice?5:0);started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
   tot=(L.practice?['rain']:prog.equip).map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id]||1,ch:0,flash:0}));
@@ -2481,7 +2484,7 @@ window.addEventListener('resize',()=>{if(!$('map').hidden&&mapLeg!==null){mapVB=
 /* input */
 function cellAt(e){
   const rc=cv.getBoundingClientRect();let px=e.clientX-rc.left,bi=0;
-  if(boards.length>1&&px>BW+GAPX/2){bi=1;px-=BW+GAPX;}
+  if(boards.length>1)bi=viewB;
   const x=(px-pad)/cs,y=(e.clientY-rc.top-LBY-pad)/cs;
   const c=Math.floor(x),r=Math.floor(y);
   if(r<0||c<0||r>=N||c>=N)return null;
@@ -2496,7 +2499,8 @@ cv.addEventListener('pointerdown',e=>{
   const cell=cellAt(e);if(!cell)return;
   if(boards.length>1){
     const bi=cell[2];
-    if(armed!=='hammer'&&nextBoard!==null&&bi!==nextBoard){toast('Your next move is in '+L.twin[nextBoard]+'!');sfx.bad();return;}
+    if(e.clientY-cv.getBoundingClientRect().top<LBY){if(nextBoard===null)flipTo(1-viewB);else if(viewB!==nextBoard)flipTo(nextBoard);return;}
+    if(armed!=='hammer'&&nextBoard!==null&&bi!==nextBoard){flipTo(nextBoard);return;}
     if(selB!==bi)sel=null;
     G=boards[bi];curB=bi;selB=bi;
   }
@@ -2556,7 +2560,7 @@ function burst(c,r,t,n,colOverride){
 
 function handleEvent(ev){
   if(ev.type==='swap'){sfx.swap();}
-  else if(ev.type==='swapok'){if(boards.length>1)nextBoard=1-curB;}
+  else if(ev.type==='swapok'){if(boards.length>1){nextBoard=1-curB;flipAt=nowT+0.55;}}
   else if(ev.type==='bad'||ev.type==='blocked'){sfx.bad();}
   else if(ev.type==='key'){
     sfx.win();bigText({x:3.5,y:3,t:0,s:'The key!',big:true});
@@ -2652,23 +2656,23 @@ function draw(time){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,Hh||W);
   if(!G)return;
   const act=G;
-  (boards.length?boards:[G]).forEach((b,i)=>{G=b;curB=i;drawBoard(time,i*(BW+GAPX));});
-  G=act;curB=Math.max(0,boards.indexOf(act));
   if(boards.length>1){
-    const bw=cs*8+pad*2;
-    boards.forEach((b,i)=>{
-      ctx.setTransform(dpr,0,0,dpr,0,LBY*dpr);
-      const ox=i*(BW+GAPX),on=playing&&!over&&started&&(nextBoard===null||nextBoard===i);
-      if(playing&&!over&&started&&!on){ctx.fillStyle='rgba(5,10,12,.42)';rr(ox,0,bw,bw,pad*1.2);ctx.fill();}
-      else if(on){ctx.save();ctx.strokeStyle='#ffe08a';ctx.lineWidth=3;ctx.shadowColor='#ffd34d';ctx.shadowBlur=12+8*Math.sin(time*4);rr(ox+1.5,1.5,bw-3,bw-3,pad*1.2);ctx.stroke();ctx.restore();}
-      ctx.setTransform(dpr,0,0,dpr,0,0);
-      const label=(L.twin?L.twin[i]:'')+(on&&nextBoard!==null?'  \u2022 your move':'');ctx.font='bold '+Math.max(12,LBY*0.42)+'px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      const tw=ctx.measureText(label).width+24,lx=ox+bw/2,ly=LBY*0.48;
-      ctx.fillStyle=on?'#f3d77a':'#2a2a24';rr(lx-tw/2,ly-LBY*0.34,tw,LBY*0.68,LBY*0.34);ctx.fill();
-      ctx.fillStyle=on?'#2b1c00':'#cdbb7a';ctx.fillText(label,lx,ly+1);
-    });
-    ctx.setTransform(dpr,0,0,dpr,0,LBY*dpr);const gx=BW+GAPX/2;ctx.fillStyle='rgba(90,140,170,.35)';ctx.fillRect(gx-GAPX*0.35,cs*0.5,GAPX*0.7,bw-cs);
-  }
+    const e=1-Math.pow(1-slideT,3),dir=viewB>slideFrom?1:-1;
+    if(slideT<1){G=boards[slideFrom];curB=slideFrom;drawBoard(time,-dir*e*W);}
+    G=boards[viewB];curB=viewB;drawBoard(time,slideT<1?dir*(1-e)*W:0);
+    G=act;curB=Math.max(0,boards.indexOf(act));
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const bw=cs*8+pad*2,fs=Math.max(13,LBY*0.44);ctx.font='bold '+fs+'px Georgia,serif';ctx.textBaseline='middle';
+    for(let i=0;i<2;i++){
+      const on=viewB===i,mv=playing&&!over&&started&&nextBoard===i;
+      const label=(L.twin?L.twin[i]:'')+(mv?' \u2022 your move':'');
+      const tw=ctx.measureText(label).width+28,lx=i?bw*0.75:bw*0.25,ly=LBY*0.48;
+      ctx.save();if(mv){ctx.shadowColor='#ffd34d';ctx.shadowBlur=10+6*Math.sin(time*5);}
+      ctx.fillStyle=on?'#f3d77a':mv?'#7a6a2a':'#2a2a24';rr(lx-tw/2,ly-LBY*0.36,tw,LBY*0.72,LBY*0.36);ctx.fill();ctx.restore();
+      ctx.textAlign='center';ctx.fillStyle=on?'#2b1c00':'#e8d9a8';ctx.fillText(label,lx,ly+1);
+    }
+    ctx.textAlign='center';ctx.fillStyle='#cdbb7a';ctx.fillText('\u21C4',bw/2,LBY*0.48+1);
+  }else drawBoard(time,0);
 }
 function drawBoard(time,ox){
   ctx.setTransform(dpr,0,0,dpr,ox*dpr,LBY*dpr);
@@ -2774,7 +2778,11 @@ function drawBoard(time,ox){
   }
   ctx.restore();
 }
+function flipTo(i){if(viewB===i)return;slideFrom=viewB;viewB=i;slideT=0;sel=null;sfx.swap&&sfx.swap();}
 function frame(ts){
+  nowT=ts/1000;
+  if(boards.length>1&&playing&&nextBoard!==null&&viewB!==nextBoard&&flipAt&&nowT>=flipAt){flipAt=0;flipTo(nextBoard);}
+  if(slideT<1)slideT=Math.min(1,slideT+0.045);
   const dt=Math.min(0.05,Math.max(0,(ts-last)/1000));last=ts;
   update(dt);draw(ts/1000);requestAnimationFrame(frame);
 }
