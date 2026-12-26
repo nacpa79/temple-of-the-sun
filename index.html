@@ -1778,12 +1778,15 @@ function sceneSVG(key){
 }
 let sceneKey=null;
 /* painted art: city index -> image file (added as artwork arrives) */
-const ART={5:'art/geneva.jpg',6:'art/zermatt.jpg',7:'art/lake-como.jpg',8:'art/venice.jpg',9:'art/rome.jpg'};
+const ART=Object.assign({"0": "art/01-london.jpg", "1": "art/02-oxford.jpg", "2": "art/03-dover.jpg", "3": "art/04-calais.jpg", "4": "art/05-paris.jpg", "10": "art/11-budapest.jpg", "11": "art/12-athens.jpg", "12": "art/13-santorini.jpg", "13": "art/14-ephesus.jpg", "14": "art/15-constantinople.jpg", "15": "art/16-alexandria.jpg", "16": "art/17-giza.jpg", "17": "art/18-luxor.jpg", "18": "art/19-aswan.jpg", "19": "art/20-cairo.jpg", "20": "art/21-petra.jpg", "21": "art/22-wadi-rum.jpg", "22": "art/23-muscat.jpg", "23": "art/24-socotra.jpg", "24": "art/25-bombay.jpg", "25": "art/26-jaipur.jpg", "26": "art/27-agra.jpg", "27": "art/28-varanasi.jpg", "28": "art/29-darjeeling.jpg", "29": "art/30-kathmandu.jpg", "30": "art/31-sundarbans.jpg", "31": "art/32-mandalay.jpg", "32": "art/33-chiang-mai.jpg", "33": "art/34-angkor-wat.jpg", "34": "art/35-bangkok.jpg", "35": "art/36-ha-long-bay.jpg", "36": "art/37-hong-kong.jpg", "37": "art/38-guilin.jpg", "38": "art/39-xian.jpg", "39": "art/40-peking.jpg", "40": "art/41-seoul.jpg", "41": "art/42-osaka.jpg", "42": "art/43-kyoto.jpg", "43": "art/44-mount-fuji.jpg", "44": "art/45-tokyo.jpg", "45": "art/46-guam.jpg", "46": "art/47-midway.jpg", "47": "art/48-kauai.jpg", "48": "art/49-maui.jpg", "49": "art/50-honolulu.jpg", "50": "art/51-tahiti.jpg", "51": "art/52-easter-island.jpg", "52": "art/53-galapagos.jpg", "53": "art/54-lima.jpg", "54": "art/55-cusco.jpg", "55": "art/56-machu-picchu.jpg", "56": "art/57-lake-titicaca.jpg", "57": "art/58-amazon.jpg", "58": "art/59-iguazu-falls.jpg", "59": "art/60-rio-de-janeiro.jpg", "60": "art/61-cartagena.jpg", "61": "art/62-panama.jpg", "62": "art/63-tikal.jpg", "63": "art/64-chichen-itza.jpg", "64": "art/65-mexico-city.jpg", "65": "art/66-grand-canyon.jpg", "66": "art/67-virginia-city.jpg", "67": "art/68-death-valley.jpg", "68": "art/69-yosemite.jpg", "69": "art/70-san-francisco.jpg", "70": "art/71-yellowstone.jpg", "71": "art/72-rocky-mountains.jpg", "72": "art/73-minneapolis-st-paul.jpg", "73": "art/74-niagara-falls.jpg", "74": "art/75-new-york.jpg", "75": "art/76-newfoundland.jpg", "76": "art/77-reykjavik.jpg", "77": "art/78-edinburgh.jpg", "78": "art/79-liverpool.jpg", "79": "art/80-london.jpg"},{5:'art/geneva.jpg',6:'art/zermatt.jpg',7:'art/lake-como.jpg',8:'art/venice.jpg',9:'art/rome.jpg'});
+const MKART={paris:'paris',rome:'rome',istanbul:'constantinople',cairo:'cairo',mumbai:'bombay',kathmandu:'kathmandu',bangkok:'bangkok',beijing:'peking',tokyo:'tokyo',honolulu:'honolulu',cusco:'cusco',rio:'rio',mexico:'mexico-city',sanfrancisco:'san-francisco',newyork:'new-york'};
 const cityScene=i=>ART[i]?'art:'+i:legScene(LEVELS[i].leg);
+const artSrc=k=>k.startsWith('art:')?ART[+k.slice(4)]:'art/market-'+k.slice(3)+'.jpg';
 function setScene(key,mode){
   const bg=$('bg');
-  if(key!==sceneKey){bg.innerHTML=!key?'':key.startsWith('art:')?'<img class="art" alt="" src="'+ART[+key.slice(4)]+'">':sceneSVG(key);sceneKey=key;}
-  bg.className=(mode==='full'?'full':'dim')+(key&&key.startsWith('art:')?' art':'');
+  if(key&&MKART[key])key='mk:'+MKART[key];
+  if(key!==sceneKey){bg.innerHTML=!key?'':(key.startsWith('art:')||key.startsWith('mk:'))?'<img class="art" alt="" src="'+artSrc(key)+'">':sceneSVG(key);sceneKey=key;}
+  bg.className=(mode==='full'?'full':'dim')+(key&&(key.startsWith('art:')||key.startsWith('mk:'))?' art':'');
 }
 
 function recommend(Lv){
@@ -2114,6 +2117,16 @@ function wPath(a,b){
   if(x1-x0<-1500)x1+=3000;
   return [[x0,y0],[x1,y1]];
 }
+const PLACE={"0": {"0": [806, 219], "1": [192, 181], "2": [1175, 425], "3": [1364, 665], "4": [905, 1000]}, "2": {"10": [276, 225], "11": [354, 665], "12": [928, 992], "13": [1400, 779], "14": [1364, 276]}, "3": {"15": [215, 171], "16": [636, 307], "17": [1032, 691], "18": [811, 1023], "19": [1196, 261]}, "4": {"20": [179, 183], "21": [467, 453], "22": [1122, 453], "23": [549, 901], "24": [1404, 655]}, "5": {"25": [185, 383], "26": [585, 480], "27": [996, 739], "28": [1436, 402], "29": [985, 293]}, "6": {"30": [202, 240], "31": [821, 166], "32": [1008, 440], "33": [1288, 754], "34": [709, 749]}, "7": {"35": [379, 994], "36": [1333, 928], "37": [404, 642], "38": [537, 316], "39": [1225, 154]}, "8": {"40": [253, 432], "41": [611, 745], "42": [853, 566], "43": [1175, 461], "44": [1459, 488]}, "9": {"45": [187, 499], "46": [739, 244], "47": [1284, 411], "48": [1286, 756], "49": [644, 861]}, "10": {"50": [185, 562], "51": [676, 813], "52": [771, 288], "53": [1107, 457], "54": [1432, 619]}, "11": {"55": [263, 177], "56": [512, 425], "57": [1021, 246], "58": [771, 895], "59": [1423, 800]}, "12": {"60": [1402, 928], "61": [669, 895], "62": [737, 541], "63": [954, 299], "64": [225, 291]}, "13": {"65": [1242, 943], "66": [1352, 362], "67": [880, 606], "68": [752, 251], "69": [253, 362]}, "14": {"70": [236, 278], "71": [309, 766], "72": [718, 309], "73": [1206, 331], "74": [1242, 613]}, "15": {"75": [206, 442], "76": [760, 185], "77": [1368, 284], "78": [1053, 669], "79": [1309, 968]}};
+for(const k in PLACE){
+  const pts={},seg={},ids=Object.keys(PLACE[k]).map(Number).sort((a,b)=>a-b);
+  for(const i of ids){let [x,y]=PLACE[k][i];y=y>1000?y-70:y+62;pts[i]=[x,y];}
+  ids.forEach((i,j)=>{if(!j)return;const a=pts[ids[j-1]],b=pts[i],dx=b[0]-a[0],dy=b[1]-a[1],bend=(j%2?1:-1)*0.14;
+    const cx=(a[0]+b[0])/2-dy*bend,cy=(a[1]+b[1])/2+dx*bend,P=[];
+    for(let t=0;t<=1.0001;t+=1/12)P.push([(1-t)*(1-t)*a[0]+2*(1-t)*t*cx+t*t*b[0],(1-t)*(1-t)*a[1]+2*(1-t)*t*cy+t*t*b[1]]);
+    seg[i]=P;});
+  REGION_ART[k]={img:'art/map-leg'+String(+k+1).padStart(2,'0')+'.jpg',w:1600,h:1200,pts,seg,from:{}};
+}
 let rKey='';
 function pathAt(P,e){
   const L=[0];for(let k=1;k<P.length;k++)L.push(L[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
@@ -2187,7 +2200,7 @@ function updRegion(){
       s+='<circle r="46" fill="'+(locked?'#7d7564':'url(#brass)')+'" stroke="#3a2410" stroke-width="5"/><circle r="36" fill="'+(locked?'#9a927f':st?'#f6d77a':cur?'#e9c66a':'#efe2bd')+'" stroke="#6b4f2a" stroke-width="3"/>';
       s+='<text y="13" text-anchor="middle" font-family="Georgia,serif" font-size="36" font-weight="bold" fill="#3a2410">'+(locked?'?':i+1)+'</text>';
       if(Lv.idol)s+='<path d="M30 -30l10 10-10 10-10-10z" fill="'+(prog.idol[Lv.idol]?'#fff4b0':'#6b4f2a')+'" stroke="#3a2410" stroke-width="2"/>';
-      const lbl=Lv.name+(tk?' (ticket)':'');
+      const lbl=Lv.name;
       s+='<text y="86" text-anchor="middle" font-family="Georgia,serif" font-size="40" font-weight="bold" fill="#3a2410" stroke="#f3ead0" stroke-width="10" paint-order="stroke">'+lbl+'</text>';
       s+='<text y="128" text-anchor="middle" font-size="34" fill="#c8941e" stroke="#3a2410" stroke-width="3" paint-order="stroke" letter-spacing="4">'+(locked?'':'\u2605'.repeat(st)+'<tspan fill="#f3ead0" opacity=".85">'+'\u2605'.repeat(3-st)+'</tspan>')+'</text>';
       s+='</g>';
