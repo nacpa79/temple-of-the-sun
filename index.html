@@ -807,17 +807,17 @@ const GOLDS=[
 /* hand-designed boards: o = obstacles, p = golden tiles */
 const DESIGNS={
  5:{title:'The Frozen Lake',blurb:'The lake has frozen solid along the shore. Break the ice from the bank.',
-  o:["........","........","........","........","........",".iiiiii.","iiiIIiii","........"],
-  p:["........","........","........","........","........",".######.","########","........"]},
+  o:["........","........","........","........","........","..iiii..",".iiiiii.","........"],
+  p:["........","........","........","........","........","..####..",".######.","........"]},
  6:{title:'The Mountain Pass',blurb:'Two great rock walls, snow-capped, with a narrow pass between them.',
   o:["........","........","........","I......I","iI....Ii","si....is","ss....ss","sss..sss"],
   p:["...##...","..####..","..####..","..####..","..####..","..####..","..####..","...##..."]},
  7:{title:'The Thaw',blurb:'A long frozen lake between green hillsides, just starting to thaw.',
-  o:["........","........","...ii...","..iIIi..","...ii...","...ii...","...ii...","........"],
+  o:["........","........","...ii...","..iiii..","...ii...","...ii...","........","........"],
   p:["........","........","........","##....##","##....##","##....##","##....##","##....##"]},
  8:{title:'The Grand Canal',blurb:'Chained boats line a winding canal. Open it up, stretch by stretch.',
-  o:["........","cc......",".c......",".ccc....","...cc...","....ccc.","........","........"],
-  p:["........","##......",".#......",".###....","...##...","....###.","......##","........"]},
+  o:["........","c......c",".c....c.","..c..c..","...c....","........","........","........"],
+  p:["........","#......#",".#....#.","..#..#..","...##...","........","........","........"]},
  9:{title:'The Colosseum',blurb:'Chained gates ring the arena floor, and the old stands glitter with gold.',
   colors:5,
   o:["........","........","...c....","..c..c..","..c..c..","....c...","........","........"],
@@ -1817,6 +1817,9 @@ function cityTitle(i){return '<div class="leg">Stop '+(i+1)+' of 80 &middot; '+L
 function showStart(i){
   playing=false;over=true;
   levelIdx=i;const Lv=LEVELS[i];
+  let gift='';
+  if(i===5&&!prog.giftGeneva){prog.giftGeneva=1;prog.items.hammer=Math.min(MAXITEM,prog.items.hammer+2);saveProg();
+    gift='<div class="intro"><div><b>A gift!</b> A Geneva watchmaker presses two little hammers into your hand: "For the ice, monsieur." Tap <b>Hammer</b> during play, then tap a frozen gem to crack it.</div></div>';}
   $('map').hidden=true;
   setScene(cityScene(i),'dim');
   let h=cityTitle(i)+(Lv.ch?'<div class="chal">Special challenge: '+Lv.chTitle+'</div><div class="intro story"><div>'+Lv.story+'</div></div>':'<p class="blurb">'+(Lv.design?'<b>'+Lv.design+'.</b> ':'')+Lv.blurb+'</p>')+goalChips(Lv)+histLine(i)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
@@ -1824,7 +1827,7 @@ function showStart(i){
     const ic=Lv.introIcon&&ICON[Lv.introIcon]?'<img alt="" src="'+ICON[Lv.introIcon]()+'">':'';
     h+='<div class="intro">'+ic+'<div>'+Lv.intro+'</div></div>';
   }
-  h+=totemAdvice(Lv);
+  h+=gift+totemAdvice(Lv);
   h+='<h2>Your passports ('+prog.equip.length+' / '+prog.slots+' carried)</h2>';
   const owned=TOTEMS.filter(t=>prog.owned[t.id]);
   h+='<p style="font-size:13px;margin:0 0 6px">Tap a passport to carry it or leave it behind. New passports are sold at markets.</p><div class="pick">';
