@@ -2064,6 +2064,14 @@ const REGION_ART={
         8:[[748,452],[830,505],[960,492],[1120,468],[1280,490],[1378,470]],
         9:[[1378,470],[1280,565],[1165,640],[1085,700],[975,790],[880,885],[960,960],[1052,980]]}}
 };
+const WORLD_ART={img:'art/world.jpg',w:3000,h:1500,
+  legs:[[1365,345],[1500,420],[1640,480],[1610,635],[1830,655],[2135,645],[2360,680],[2440,430],[2805,525],[170,620],[210,870],[800,940],[525,670],[380,490],[620,500],[1025,415]]};
+const wPt=k=>{const [x,y]=WORLD_ART.legs[k];return [x,y+78];};
+function wPath(a,b){
+  let [x0,y0]=wPt(a),[x1,y1]=wPt(b%16);
+  if(x1-x0<-1500)x1+=3000;
+  return [[x0,y0],[x1,y1]];
+}
 let rKey='';
 function pathAt(P,e){
   const L=[0];for(let k=1;k<P.length;k++)L.push(L[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));
@@ -2071,10 +2079,54 @@ function pathAt(P,e){
   const f=(d-L[k-1])/Math.max(1e-6,L[k]-L[k-1]);
   return [P[k-1][0]+(P[k][0]-P[k-1][0])*f,P[k-1][1]+(P[k][1]-P[k-1][1])*f,P[k][0]<P[k-1][0]];
 }
+function updWorld(){
+  const W=WORLD_ART,rm=$('rmap'),un=unlocked(),curLegN=LEVELS[Math.min(un,79)].leg;
+  const key='W|'+un+'|'+LEVELS.map((L,i)=>prog.stars[i]||0).join('')+'|'+(travel?travel.from+'>'+travel.to:'');
+  if(key!==rKey){
+    rKey=key;
+    let s='<svg viewBox="0 0 '+W.w+' '+W.h+'" preserveAspectRatio="xMidYMid meet"><image href="'+W.img+'" width="'+W.w+'" height="'+W.h+'"/>';
+    const doneLeg=travel?LEVELS[travel.from].leg:curLegN;
+    const seg=(a,b,done)=>{const P=wPath(a,b);const ln=(x0,y0,x1,y1)=>'<line x1="'+x0+'" y1="'+y0+'" x2="'+x1+'" y2="'+y1+'" stroke="#8a1a12" stroke-width="'+(done?7:4)+'" stroke-linecap="round" stroke-dasharray="'+(done?'18 12':'6 14')+'" opacity="'+(done?.85:.45)+'"/>';
+      const [[x0,y0],[x1,y1]]=P;
+      if(x1>3000){const f=(3000-x0)/(x1-x0),ym=y0+(y1-y0)*f;return ln(x0,y0,3000,ym)+ln(0,ym,x1-3000,y1);}
+      return ln(x0,y0,x1,y1);};
+    for(let k=0;k<16;k++)s+=seg(k,k+1,k<doneLeg);
+    for(let k=0;k<16;k++){
+      const [x,y]=wPt(k),locked=k>curLegN&&!(travel&&LEVELS[travel.to].leg===k);
+      let done=true,gold=true;for(let i=k*5;i<k*5+5;i++){const st=prog.stars[i]||0;if(!st)done=false;if(st<3)gold=false;}
+      const cur=k===curLegN&&!travel;
+      s+='<g class="rmed'+(locked?' lk':'')+'" data-k="'+k+'" transform="translate('+x+','+y+')">';
+      if(cur)s+='<circle r="40" fill="none" stroke="#d9452b" stroke-width="7"><animate attributeName="r" values="40;78" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/></circle>';
+      s+='<circle r="40" fill="'+(locked?'#7d7564':'url(#brass)')+'" stroke="#3a2410" stroke-width="5"/><circle r="31" fill="'+(locked?'#9a927f':gold?'#ffe27a':done?'#f6d77a':'#efe2bd')+'" stroke="#6b4f2a" stroke-width="3"/>';
+      s+='<text y="12" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#3a2410">'+(k+1)+'</text>';
+      if(done)s+='<g transform="rotate(-14)"><circle r="52" fill="none" stroke="'+(gold?'#b8860b':'#8a1a12')+'" stroke-width="5" stroke-dasharray="10 5" opacity=".9"/></g>';
+      if(gold)s+='<text y="-50" text-anchor="middle" font-size="30" fill="#ffd34d" stroke="#3a2410" stroke-width="3" paint-order="stroke">\u2605\u2605\u2605</text>';
+      const lp={0:[-52,12,'end'],1:[-52,14,'end'],2:[52,14,'start'],13:[-52,14,'end']}[k]||[0,84,'middle'];
+      s+='<text x="'+lp[0]+'" y="'+lp[1]+'" text-anchor="'+lp[2]+'" font-family="Georgia,serif" font-size="38" font-weight="bold" fill="#3a2410" stroke="#f3ead0" stroke-width="9" paint-order="stroke" opacity="'+(locked?.75:1)+'">'+LEGS[k].replace(/^The /,'')+'</text></g>';
+    }
+    s+='<g id="rveh"></g><defs><radialGradient id="brass" cx=".35" cy=".3"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".6" stop-color="#c8941e"/><stop offset="1" stop-color="#7a5212"/></radialGradient></defs></svg>';
+    rm.innerHTML=s;
+    rm.querySelectorAll('.rmed').forEach(g=>g.onclick=()=>{
+      if(travel){travel.skip=true;return;}
+      const k=+g.dataset.k;
+      if(k>LEVELS[Math.min(unlocked(),79)].leg){toast('Keep travelling to reach '+LEGS[k]);return;}
+      lastLeg=k;mapGo(k);
+    });
+  }
+  const v=$('rveh');
+  if(travel){
+    const a=LEVELS[travel.from].leg,b=LEVELS[travel.to].leg;
+    const [[x0,y0],[x1,y1]]=wPath(a,b);
+    const e=travel.t<.5?2*travel.t*travel.t:1-Math.pow(-2*travel.t+2,2)/2;
+    let x=x0+(x1-x0)*e;const y=y0+(y1-y0)*e;if(x>3000)x-=3000;
+    v.innerHTML='<g transform="translate('+x+','+(y-30)+') scale('+(x1<x0?-1:1)+',1)">'+vehicle(travel.mode,18)+'</g>';
+  }else v.innerHTML='';
+}
 function updRegion(){
   const R=REGION_ART[mapLeg],rm=$('rmap');
-  const tIn=travel&&R&&R.pts[travel.to]&&(R.pts[travel.from]||R.from[travel.to]);
-  const on=!!R&&(!travel||tIn);
+  const cross=travel&&LEVELS[travel.from].leg!==LEVELS[travel.to].leg;
+  if((mapLeg<0&&!travel)||cross){rm.hidden=false;$('msvg').style.display='none';updWorld();return;}
+  const on=!!R&&(!travel||!!R.pts[travel.from]);
   rm.hidden=!on;$('msvg').style.display=on?'none':'';
   if(!on){rKey='';return;}
   const un=unlocked(),ids=Object.keys(R.pts).map(Number);
