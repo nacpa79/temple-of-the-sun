@@ -250,6 +250,7 @@ const movable=t=>!!t&&!t.ice&&!t.chain&&!t.vine&&t.t!==STONE&&t.t!==IDOL;
 function isStable(t){return !!t&&!t.clr&&!t.lock&&!t.fall&&Math.abs(t.x-t.tc)<0.02&&Math.abs(t.y-t.tr)<0.02;}
 function val(grid,r,c,so){const t=grid[r][c];return(t&&t.t>=0&&!t.clr&&!t.ice&&!t.vine&&(!so||isStable(t)))?t.t:-1;}
 
+let RIVER=null;
 function findRuns(grid,so){
   const runs=[];
   for(let r=0;r<N;r++){
@@ -257,7 +258,7 @@ function findRuns(grid,so){
     while(c<N){
       const t=val(grid,r,c,so);let e=c+1;
       if(t>=0){
-        while(e<N&&val(grid,r,e,so)===t)e++;
+        while(e<N&&val(grid,r,e,so)===t&&!(RIVER&&e===4&&!RIVER[r]))e++;
         if(e-c>=3){const cells=[];for(let k=c;k<e;k++)cells.push(key(r,k));runs.push({cells,dir:'h',t});}
       }
       c=e;
@@ -368,7 +369,8 @@ function markClear(G,cleared,spawns){
     t.clr=true;t.ct=0;t.sw=false;removed.push({tile:t,r:t.r,c:t.c});
     clearGold(t.r,t.c);
     if(t.coin)coins++;
-    if(t.t===STONE){G.smashed=(G.smashed||0)+1;if(t.key){G.keyFound=true;G.events.push({type:'key',x:t.x,y:t.y});}}
+    if(RIVER&&t.t>=0&&(t.c===3||t.c===4)&&!RIVER[t.r]){RIVER[t.r]=true;G.events.push({type:'plank',r:t.r});}
+    if(t.t===STONE&&!t.sand){G.smashed=(G.smashed||0)+1;if(t.key){G.keyFound=true;G.events.push({type:'key',x:t.x,y:t.y});}}
     if(t.fuse>0){defused++;t.fuse=0;}
     if(t.t>=0){byColor[t.t]++;G.collected[t.t]++;}
   };
@@ -451,6 +453,7 @@ function startSwap(G,a,b){
   if(!isStable(a)||!isStable(b))return false;
   if(Math.abs(a.r-b.r)+Math.abs(a.c-b.c)!==1)return false;
   if(!movable(a)||!movable(b)){G.events.push({type:'blocked'});return false;}
+  if(RIVER&&a.r===b.r&&Math.min(a.c,b.c)===3&&Math.max(a.c,b.c)===4&&!RIVER[a.r]){G.events.push({type:'river'});return false;}
   swapCells(G,a,b);
   G.swaps.push({a,b,back:false});
   G.events.push({type:'swap'});
@@ -570,6 +573,7 @@ function findMoves(grid,firstOnly){
   const out=[];
   for(let r=0;r<N;r++)for(let c=0;c<N;c++)for(const [dr,dc] of [[0,1],[1,0]]){
     const r2=r+dr,c2=c+dc;if(r2>=N||c2>=N)continue;
+    if(RIVER&&dc===1&&c===3&&!RIVER[r])continue;
     if(!movable(grid[r][c])||!movable(grid[r2][c2]))continue;
     const t=grid[r][c];grid[r][c]=grid[r2][c2];grid[r2][c2]=t;
     const ok=swapValid(grid,[r,c],[r2,c2]);
@@ -592,6 +596,7 @@ function makeBoard(L,rng){
         if(ch==='s')tile=mk(STONE);
         else if(ch==='D')tile=mk(IDOL);
         else if(ch==='k'){tile=mk(STONE);tile.crate=true;}
+        else if(ch==='a'){tile=mk(STONE);tile.sand=true;}
         else{
           let t;
           do{t=randType(rng);}
@@ -630,7 +635,7 @@ function shuffleGrid(G,rng){
 
 function obstacleCounts(G){
   let ice=0,chain=0,stone=0,vine=0,idolDepth=null;
-  for(const row of G.grid)for(const t of row){if(!t||t.clr)continue;if(t.ice)ice++;if(t.chain)chain++;if(t.vine)vine++;if(t.t===STONE)stone++;if(t.t===IDOL)idolDepth=N-1-t.r;}
+  for(const row of G.grid)for(const t of row){if(!t||t.clr)continue;if(t.ice)ice++;if(t.chain)chain++;if(t.vine)vine++;if(t.t===STONE&&!t.sand)stone++;if(t.t===IDOL)idolDepth=N-1-t.r;}
   return {ice,chain,stone,vine,idolDepth};
 }
 function needStatus(G,L){
@@ -647,6 +652,7 @@ function needStatus(G,L){
   if(n.combo){const h=Math.min(n.combo,st.combo||0);out.push({k:'combo',text:'Combo x'+h+' / x'+n.combo,done:h>=n.combo});}
   if(n.specials){const h=Math.min(n.specials,st.specials||0);out.push({k:'specials',text:h+' / '+n.specials+' specials',done:h>=n.specials});}
   if(n.tide){const h=Math.min(n.tide,st.tide||0);out.push({k:'tide',text:h+' / '+n.tide+' bonus sec',done:h>=n.tide});}
+  if(n.bridge){const h=RIVER?RIVER.filter(Boolean).length:0;out.push({k:'bridge',text:'Bridge '+h+' / 8',done:h>=8});}
   if(n.fires){const h=Math.min(n.fires,st.fires||0);out.push({k:'fires',text:h+' / '+n.fires+' magic',done:h>=n.fires});}
   if(n.smash){const h=Math.min(n.smash,G.smashed||0);out.push({k:'smash',text:h+' / '+n.smash+' crates',done:h>=n.smash});}
   if(n.idol){const got=G.idolsGot>=n.idol;out.push({k:'idol',text:got?'Rescued':(oc.idolDepth===null?'...':oc.idolDepth+' rows to go'),done:got});}
@@ -667,19 +673,19 @@ const CITIES=[
  ['Lake Como',9.26,46.0,'ice,color','Glittering villas on a cold, clear morning.'],
  ['Venice',12.33,45.44,'chain','Boats are chained up along every canal.'],
  ['Rome',12.5,41.9,'chain,gold','All roads lead here, and so does the market.'],
- ['Budapest',19.04,47.5,'twin,chain','Two cities facing each other across the Danube, about to become one.'],
- ['Athens',23.73,37.98,'stone','Ancient ruins scatter boulders everywhere.'],
- ['Santorini',25.43,36.39,'stone,chain','White houses and blue domes above the sea.'],
- ['Ephesus',27.34,37.94,'stone,gold','A lost city of marble columns.'],
- ['Constantinople',28.98,41.01,'chain,stone,color','Where two continents meet: the Grand Bazaar awaits.'],
+ ['Budapest',19.04,47.5,'bridge','Buda and Pest face each other across the Danube. Build the Chain Bridge and make them one city.'],
+ ['Athens',23.73,37.98,'basic','The Olympic spirit: no obstacles, just a big score to beat.'],
+ ['Santorini',25.43,36.39,'rush','Sunset rush above the blue domes: score fast before the sun goes down.'],
+ ['Ephesus',27.34,37.94,'stone,soft,gold','Fallen marble columns lie everywhere. Work around them.'],
+ ['Constantinople',28.98,41.01,'chain,soft','Where two continents meet. Chained stalls clutter the Grand Bazaar, but only the score matters.'],
  ['Alexandria',29.92,31.2,'stone,color','The great harbour of the ancient world.'],
- ['Giza',31.13,29.98,'stone,gold','The pyramids rise out of the sand.'],
- ['Luxor',32.64,25.69,'stone,chain','Temples of giants along the Nile.'],
- ['Aswan',32.9,24.09,'stone,color','Feluccas drift past granite islands.'],
- ['Cairo',31.24,30.04,'rush','A city of a thousand minarets and a famous bazaar.'],
+ ['Giza',31.13,29.98,'sand,gold','The pyramids rise out of the sand, and the desert wind keeps blowing more in.'],
+ ['Luxor',32.64,25.69,'stone','Temples of giants along the Nile. Clear the fallen stones.'],
+ ['Aswan',32.9,24.09,'sand','Feluccas drift past granite islands on the edge of the desert.'],
+ ['Cairo',31.24,30.04,'rush,sand','A city of a thousand minarets, a famous bazaar and a lot of sand.'],
  ['Petra',35.44,30.33,'stone,chain','A rose-red city carved from the rock.'],
- ['Wadi Rum',35.42,29.58,'stone','Red sand and towering stone.'],
- ['Muscat',58.4,23.6,'chain,color','Forts guard a sparkling harbour.'],
+ ['Wadi Rum',35.42,29.58,'sand,gold','Red sand and towering stone. The sandstorms here are fierce.'],
+ ['Muscat',58.4,23.6,'chain,soft','Forts guard a sparkling harbour full of chained dhows.'],
  ['Socotra',53.8,12.5,'stone,gold','An island of strange umbrella-shaped trees.'],
  ['Bombay',72.88,19.08,'rush,chain','Tall ships in the harbour and a market full of kites.'],
  ['Jaipur',75.79,26.91,'chain,color','The pink city of palaces.'],
@@ -729,7 +735,7 @@ const CITIES=[
  ['San Francisco',-122.42,37.77,'gold,chain','Tall ships in the fog and gold rush treasure.'],
  ['Yellowstone',-110.59,44.43,'fuse,stone','Geysers erupt without warning!'],
  ['Rocky Mountains',-105.68,40.34,'ice2,stone','A snowy train ride through the peaks.'],
- ['Minneapolis & St. Paul',-93.2,44.96,'twin,ice,chain','Twin river towns on the frozen Mississippi.'],
+ ['Minneapolis & St. Paul',-93.2,44.96,'bridge,ice,soft','Twin river towns on the frozen Mississippi. Bridge the river to join them.'],
  ['Niagara Falls',-79.07,43.08,'ice,chain','The falls are frozen at the edges.'],
  ['New York',-74.0,40.71,'rush,ice,chain','Steamships, church spires and a great bridge rising over the river.'],
  ['Newfoundland',-55.7,48.9,'ice','Icebergs drift past the ship.'],
@@ -759,7 +765,7 @@ const SCORECH={
  66:{need:{specials:12}},
  74:{need:{fires:14,streak:6}}
 };
-const TWINS={10:['Buda','Pest'],72:['Minneapolis','St. Paul']};
+const TWINS={};
 const SHAPES={
  4:{name:'the Arc de Triomphe',m:["########","########","########","########","########","##....##","##....##","##....##"]},
  9:{name:'the Colosseum',m:[".######.","########","########","###..###","###..###","########","########",".######."]},
@@ -782,6 +788,9 @@ const INTRO={
  vine:['Vines tangle gems so they can\'t be moved or matched, and every few seconds they creep onto a neighbouring gem. Make matches next to them, or blast them, to cut them away.','vine'],
  idol:['A piece of an ancient Golden Idol! It can\'t be matched or moved, but it sinks as you clear gems beneath it. Bring it to the bottom row to rescue it. No score goal here: just beat the clock.','idol'],
  fuse:['Fireworks! A burning fuse appears on a gem every few seconds. Clear it before its countdown ends to defuse it for +1 second. If it blows, you lose 5 seconds.','fuse'],
+ bridge:['The Danube splits the board in two! You can\'t swap across the river, and a row of matching gems stops at the water. Every match that touches the riverbank lays a plank in that row, and a row with a plank is joined. Lay all 8 planks to open the Chain Bridge.',null],
+ sand:['Sand! Sand piles block a square and tumble down like boulders. Match next to them to dig them out, and sometimes you\'ll find a buried coin. Watch for sandstorms: they blow fresh sand in from the top. You don\'t have to clear the sand, it just gets in your way.',null],
+ soft:['These obstacles are only in your way: you don\'t have to clear them to win. Just hit the score target.',null],
  twin:['Two cities, two boards! You must alternate: after each move the view swings across the river to the other city, and that is where your next move goes. Every match sends a gift across the river, and matching the same colour on both sides keeps your streak going.',null],
  rush:['A pure score rush. Chain colours, build combos and let your passports loose.',null]
 };
@@ -811,9 +820,6 @@ const GOLDS=[
 ];
 /* hand-designed boards: o = obstacles, p = golden tiles */
 const DESIGNS={
- 10:{title:'Across the Danube',blurb:'Two cities facing each other across the river. Play one, then the other.',
-  o:["........","..c..c..","........","....c...","........","..c..c..","........","........"],
-  p:["........","........","..####..","..####..","..####..","........","........","........"]},
  5:{title:'The Frozen Lake',blurb:'The lake has frozen solid along the shore. Break the ice from the bank.',
   o:["........","........","........","........","........","..iiii..","..iiii..","........"],
   p:["........","........","........","........","........","..####..",".######.","........"]},
@@ -861,6 +867,9 @@ function buildLevels(){
     if(has('chain')){place(7+Math.round(9*d),'c');if(!idol)L.need.chain=1;}
     if(has('stone')){place(6+Math.round(8*d),'s');if(!idol)L.need.stone=1;}
     if(has('vine')){place(4+Math.round(5*d),'v');L.vine=+(7-2*d).toFixed(1);if(!idol&&!has('rush'))L.need.vine=1;}
+    if(has('sand')){place(4+Math.round(4*d),'a');L.sand=+(19-4*d).toFixed(1);L.sandN=2+Math.round(2*d);}
+    if(has('soft')){delete L.need.ice;delete L.need.chain;delete L.need.stone;delete L.need.vine;L.soft=1;}
+    if(has('bridge')){L.bridge=1;L.need.bridge=1;}
     if(has('fuse')){L.fuse=+(10-2.5*d).toFixed(1);L.fuseLen=Math.max(10,Math.round(12-2*d));}
     if(has('rush')){L.need={};L.p=pick([GOLDS[3],GOLDS[4],GOLDS[5],GOLDS[7]]);}
     if(has('color')){const t=Math.floor(rng()*L.colors);L.need.color=[t,26+Math.round(20*d)];}
@@ -878,17 +887,18 @@ function buildLevels(){
     if(o.some(r=>r.some(ch=>ch!=='.')))L.o=o.map(r=>r.join(''));
     const DS=DESIGNS[i];
     if(DS){L.o=DS.o.slice();L.p=DS.p;if(DS.colors)L.colors=DS.colors;if(DS.need)L.need=Object.assign({},DS.need);L.design=DS.title;L.blurb=DS.blurb;}
-    const nNeeds=Object.keys(L.need).filter(k=>k!=='idol').length;
-    L.time=60+Math.round(d*30/5)*5+(idol?15:0)+nNeeds*5;
+    const nNeeds=Object.keys(L.need).filter(k=>k!=='idol'&&k!=='bridge').length;
+    L.time=60+Math.round(d*30/5)*5+(idol?15:0)+nNeeds*5+(L.bridge?5:0);
     if(idol)L.goal=0;
     else{
       let rate=(55+140*d)*(has('rush')?1.15:1)*(0.8+0.2*Math.min(1,i/4));
       if(L.colors===5&&!L.c5cap)rate*=1.2;
       if(nNeeds>=1)rate*=0.6;if(nNeeds>=2)rate*=0.9;
+      if((L.soft||L.bridge)&&!nNeeds)rate*=0.85;if(L.sand&&!nNeeds)rate*=0.88;
       L.goal=Math.round(L.time*rate/100)*100;
     }
     if(DS&&DS.fix)Object.assign(L,DS.fix);
-    for(const k of ['twin','basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
+    for(const k of ['bridge','sand','soft','twin','basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
     if(MARKETS[i])L.market=MARKETS[i];
     const SC=SCORECH[i];
     if(SC){
@@ -991,6 +1001,7 @@ const treasure=()=>Math.min(has('lei')?0.75:0.5,levelCoins*0.02);
 let chainColor=-1,chainN=0,chainT=0,fever=0,moonT=0,moonM=1,levelCoins=0,tot=[];
 const CHAIN_WIN=7;
 let cs=60,pad=12,dpr=1,W=0,Hh=0,BW=0,GAPX=0,LBY=0;
+let sandT=0,stormWarn=false,bridgeDone=false;
 let boards=[],curB=0,nextBoard=null,giftN=0,selB=0,viewB=0,flipAt=0,slideT=1,slideFrom=0,nowT=0;
 function V(){
   if(boards.length<2)return G;
@@ -1111,6 +1122,13 @@ function drawCoin(cx,cy,cr){
   ctx.lineWidth=Math.max(1,cr*0.18);ctx.strokeStyle='#6b4400';ctx.stroke();
   ctx.beginPath();ctx.arc(cx,cy,cr*0.55,0,6.283);ctx.lineWidth=Math.max(1,cr*0.1);ctx.strokeStyle='rgba(107,68,0,.7)';ctx.stroke();
 }
+function drawSand(w,t){
+  const g=ctx.createLinearGradient(0,-w/2,0,w/2);g.addColorStop(0,'#f1d798');g.addColorStop(1,'#b88a44');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-w/2,w/2);ctx.quadraticCurveTo(-w*0.42,-w*0.1,-w*0.1,-w*0.36);ctx.quadraticCurveTo(w*0.12,-w*0.5,w*0.3,-w*0.2);ctx.quadraticCurveTo(w*0.5,w*0.05,w/2,w/2);ctx.closePath();ctx.fill();
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(110,70,20,.7)';ctx.stroke();
+  ctx.strokeStyle='rgba(255,240,200,.55)';ctx.lineWidth=w*0.035;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-w*0.28,w*0.12);ctx.quadraticCurveTo(-w*0.05,-w*0.02,w*0.2,w*0.1);ctx.moveTo(-w*0.18,w*0.32);ctx.quadraticCurveTo(w*0.05,w*0.2,w*0.32,w*0.3);ctx.stroke();
+  ctx.fillStyle='rgba(110,70,20,.45)';const sd=((t.r*7+t.c*3)%5);for(let k=0;k<6;k++){ctx.beginPath();ctx.arc(((k*37+sd*11)%60-30)/100*w,((k*23+sd*7)%50-5)/100*w,w*0.018,0,6.283);ctx.fill();}
+}
 function drawStone(w){
   const g=ctx.createLinearGradient(-w/2,-w/2,w/2,w/2);g.addColorStop(0,'#9a968a');g.addColorStop(1,'#4a4740');
   rr(-w/2,-w/2,w,w,w*0.14);ctx.fillStyle=g;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.65)';ctx.stroke();
@@ -1155,7 +1173,7 @@ function drawIdol(w,time){
 function drawTile(tile,px,py,sc,alpha,time){
   const w=cs*0.86;
   ctx.save();ctx.translate(px,py);ctx.scale(sc,sc);ctx.globalAlpha=alpha;
-  if(tile.t===STONE){if(tile.crate)drawCrate(w);else drawStone(w);ctx.restore();return;}
+  if(tile.t===STONE){if(tile.sand)drawSand(w,tile);else if(tile.crate)drawCrate(w);else drawStone(w);ctx.restore();return;}
   if(tile.t===IDOL){drawIdol(w,time);ctx.restore();return;}
   if(tile.sp==='S'){
     const R=w*0.5;
@@ -1301,6 +1319,7 @@ function reward(n){
   if(n===5)return {kind:'S',name:'Sun gem'};
   return n%2===0?{kind:'fever',name:'+5s & 2x pts'}:{kind:'B3',name:'bomb +3s'};
 }
+const CWORD=CNAME;
 function hud(){
   if(!G)return;
   setText('lvl',(levelIdx+1)+'. '+L.name);
@@ -1318,7 +1337,7 @@ function hud(){
     pips[i].style.borderColor=on?COL[chainColor].l:'';
   }
   const tm=n?tot.find(T=>T.def.color===chainColor):null;
-  setText('ctxt',(L.showman?(n>=2?'STREAK SHOW x1.5 | ':'Streak Show x0.25 - start a streak! | '):'')+(n?('Chain x'+n+' > next: '+reward(n+1).name+(tm?' + '+tm.def.power+'!':'')):'Match one colour repeatedly to chain'));
+  setText('ctxt',(L.showman?(n>=2?'STREAK SHOW x1.5 | ':'Streak Show x0.25 - start a streak! | '):'')+(n?(tm?'Next '+CWORD[chainColor]+' match fires '+tm.def.power+'! (chain x'+n+')':'Chain x'+n+' > next: '+reward(n+1).name):'Match one colour repeatedly to chain'));
   $('cbar').style.width=n?Math.max(0,(1-chainT/CHAIN_WIN))*100+'%':'0';
   const fe=$('fever');if(fever>0){fe.hidden=false;setText('fever','2x '+Math.ceil(fever)+'s');}else fe.hidden=true;
   const tr=$('treas');if(started||levelCoins>0){tr.hidden=false;setText('treas','Treasure +'+Math.round(treasure()*100)+'%');}else tr.hidden=true;
@@ -1930,6 +1949,7 @@ function showCustoms(){
 function beginLevel(i,Lx){
   levelIdx=i;L=Lx||LEVELS[i];BIAS=L.bias||null;
   setScene(cityScene(levelIdx),'dim');
+  RIVER=L.bridge?new Array(8).fill(false):null;sandT=0;stormWarn=false;bridgeDone=false;
   G=makeBoard(L,Math.random);
   if(has('lucky'))G.coinRate=1/12;
   if(has('goldpan'))G.goldVal=60;
@@ -2548,6 +2568,7 @@ function debris(c,r,kind){
   else if(kind==='chain'){add(6,{sp:4,up:2.5,life:0.9,sz:0.11,p:{shape:'link',col:'#d8dde0',g:1}});add(6,{sp:5,up:1,life:0.25,sz:0.04,p:{col:'#ffe9a8'}});}
   else if(kind==='vine'){add(6,{sp:1.6,up:0.5,life:1.1,sz:0.12,p:{shape:'leaf',col:'#62c24a',g:0.35}});add(3,{sp:1,up:0.3,life:0.9,sz:0.22,p:{shape:'curl',col:'#3f8f2f',g:0.2}});}
   else if(kind==='rock'){add(8,{sp:3,up:2.5,life:0.9,sz:0.13,p:{shape:'rock',col:'#9a958a',g:1.2}});add(10,{sp:1.5,up:0.5,life:0.7,sz:0.08,p:{col:'rgba(190,180,160,.6)',g:-0.1}});}
+  else if(kind==='sand'){add(14,{sp:2,up:1.2,life:0.8,sz:0.07,p:{col:'#e3c27a',g:0.8}});add(8,{sp:1,up:0.4,life:1,sz:0.12,p:{col:'rgba(230,200,140,.5)',g:-0.15}});}
   else if(kind==='crate'){add(7,{sp:3.5,up:3,life:0.9,sz:0.18,p:{shape:'plank',col:'#a9773f',g:1.2}});}
 }
 function burst(c,r,t,n,colOverride){
@@ -2562,6 +2583,13 @@ function handleEvent(ev){
   if(ev.type==='swap'){sfx.swap();}
   else if(ev.type==='swapok'){if(boards.length>1){nextBoard=1-curB;flipAt=nowT+0.55;}}
   else if(ev.type==='bad'||ev.type==='blocked'){sfx.bad();}
+  else if(ev.type==='river'){sfx.bad();toast('The river blocks that swap. Match next to the bank to lay a plank in this row.');}
+  else if(ev.type==='plank'){
+    tone(392,0.12,'triangle',0.08);tone(523,0.12,'triangle',0.07,0.08);
+    texts.push({x:3.5,y:ev.r+0.2,t:0,s:'Plank laid!',big:false,col:'#ffd8a0'});
+    if(!bridgeDone&&RIVER&&RIVER.every(Boolean)){bridgeDone=true;sfx.win();bigText({x:3.5,y:3,t:0,s:'The Chain Bridge is open!',big:true});
+      setTimeout(()=>{if(G&&playing&&!over){placeSpecial('B',-1);placeSpecial('B',-1);}},300);}
+  }
   else if(ev.type==='key'){
     sfx.win();bigText({x:3.5,y:3,t:0,s:'The key!',big:true});
     tfx.push({k:'keyrise',x:ev.x,y:ev.y,t:0,dur:1.4});burst(ev.x,ev.y,-1,30,'#ffe08a');shake=8;
@@ -2585,7 +2613,7 @@ function handleEvent(ev){
     if(ev.cracked.length)sfx.crack();
     if(ev.defused&&!over&&started){addTime(ev.defused);}
     let sx=0,sy=0;
-    for(const rm of ev.removed){if(rm.tile.t===STONE)debris(rm.tile.x,rm.tile.y,rm.tile.crate?'crate':'rock');else burst(rm.tile.x,rm.tile.y,rm.tile.t,ev.fx.length?14:7);sx+=rm.tile.x;sy+=rm.tile.y;}
+    for(const rm of ev.removed){if(rm.tile.t===STONE){debris(rm.tile.x,rm.tile.y,rm.tile.sand?'sand':rm.tile.crate?'crate':'rock');if(rm.tile.sand&&!over&&Math.random()<0.3){levelCoins++;sfx.coin();texts.push({x:rm.tile.x,y:rm.tile.y+0.3,t:0,s:'+1 buried coin',big:false,col:'#ffe08a'});}}else burst(rm.tile.x,rm.tile.y,rm.tile.t,ev.fx.length?14:7);sx+=rm.tile.x;sy+=rm.tile.y;}
     for(const t of ev.cracked)debris(t.x,t.y,t.brk||'ice');
     for(const f of ev.fx){effects.push({sp:f.sp,r:f.y,c:f.x,t:0});shake=Math.max(shake,f.sp==='S'?14:8);}
     const n=Math.max(1,ev.removed.length);
@@ -2629,6 +2657,14 @@ function update(dt){
     if(playing&&!over&&started){
       timeLeft=Math.max(0,timeLeft-dt);
       if(chainN){chainT+=dt;if(chainT>CHAIN_WIN){chainN=0;chainColor=-1;}}
+      if(L.sand){sandT+=dt;
+        if(!stormWarn&&sandT>L.sand-2.5){stormWarn=true;toast('A sandstorm is blowing in!');}
+        if(sandT>=L.sand){sandT=0;stormWarn=false;const act2=G;G=boards[0];curB=0;
+          let nS=0;for(const row of G.grid)for(const t of row)if(t&&t.sand&&!t.clr)nS++;
+          const ts=nS>=12?[]:pickTiles(Math.min(L.sandN,12-nS),t=>t.t>=0&&t.r<=2&&!t.sp&&!t.ice&&!t.chain&&!t.vine&&!t.coin&&isStable(t));
+          for(const t of ts){t.t=STONE;t.sand=true;burst(t.x,t.y,0,10,'#e3c27a');}
+          if(ts.length){tone(140,0.5,'sawtooth',0.03);shake=Math.max(shake,5);}
+          tagAll(0);G=act2;}}
       if(fever>0)fever=Math.max(0,fever-dt);
       if(moonT>0)moonT=Math.max(0,moonT-dt);
       for(const T of tot)if(T.flash>0)T.flash=Math.max(0,T.flash-dt);
@@ -2752,6 +2788,25 @@ function drawBoard(time,ox){
     ctx.restore();
   }
   drawTfx(time);
+  if(RIVER){
+    const x0=pad+4*cs,wv=cs*0.13;
+    const rg=ctx.createLinearGradient(x0-wv,0,x0+wv,0);rg.addColorStop(0,'#1d5a7a');rg.addColorStop(0.5,'#3fa3c8');rg.addColorStop(1,'#1d5a7a');
+    ctx.fillStyle=rg;ctx.fillRect(x0-wv/2,pad-cs*0.05,wv,cs*8+cs*0.1);
+    ctx.strokeStyle='rgba(220,245,255,.55)';ctx.lineWidth=1.2;
+    for(let k=0;k<10;k++){const yy=pad+((k*0.83+time*0.6)%8)*cs;ctx.beginPath();ctx.moveTo(x0-wv*0.25,yy);ctx.lineTo(x0+wv*0.2,yy+cs*0.12);ctx.stroke();}
+    for(let r=0;r<8;r++)if(RIVER[r]){
+      const y=pad+r*cs+cs*0.18,h=cs*0.64,pw=cs*0.42;
+      ctx.fillStyle='#8a5a2a';ctx.fillRect(x0-pw/2,y,pw,h);
+      ctx.strokeStyle='#3e2410';ctx.lineWidth=1.5;ctx.strokeRect(x0-pw/2,y,pw,h);
+      ctx.beginPath();for(let k=1;k<3;k++){ctx.moveTo(x0-pw/2,y+h*k/3);ctx.lineTo(x0+pw/2,y+h*k/3);}ctx.stroke();
+      ctx.fillStyle='#d9b45a';ctx.beginPath();ctx.arc(x0-pw/2,y+h/2,cs*0.05,0,6.283);ctx.arc(x0+pw/2,y+h/2,cs*0.05,0,6.283);ctx.fill();
+    }
+  }
+  if(playing&&!over&&chainN>0&&chainColor>=0&&tot.some(T=>T.def.color===chainColor)){
+    const a=0.45+0.35*Math.sin(time*6);ctx.save();ctx.strokeStyle=COL[chainColor].l;ctx.lineWidth=Math.max(2,cs*0.06);ctx.globalAlpha=a;ctx.shadowColor=COL[chainColor].b;ctx.shadowBlur=cs*0.3;
+    for(const row of G.grid)for(const t of row)if(t&&!t.clr&&t.t===chainColor&&!t.sp){rr(pad+t.x*cs+cs*0.04,pad+t.y*cs+cs*0.04,cs*0.92,cs*0.92,cs*0.18);ctx.stroke();}
+    ctx.restore();
+  }
   for(const p of parts){
     if((p.b||0)!==curB)continue;
     ctx.globalAlpha=Math.max(0,1-p.t/p.life);ctx.fillStyle=p.col;
