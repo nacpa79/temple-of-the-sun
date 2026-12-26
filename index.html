@@ -83,7 +83,10 @@ button.gold{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;border-col
 .totem.empty{opacity:.45;justify-content:center;font-size:12px;color:#8fa098;padding:3px 10px}
 #powers{display:flex;gap:6px}
 #powers button{padding:4px 10px;font-size:13px;display:flex;align-items:center;gap:5px}
-#powers button.armed{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00}
+#powers button.has{background:linear-gradient(#f6d77a,#c8921f);color:#2b1c00;font-weight:bold;font-size:15px;padding:8px 12px;box-shadow:0 0 14px #ffd34d99;animation:hpulse 2.4s ease-in-out infinite}
+#powers button.has b{background:#2b1c00;color:#ffe08a;border-radius:9px;padding:0 7px}
+#powers button.armed{background:linear-gradient(#ff7a6a,#c8243a);color:#fff;animation:none;box-shadow:0 0 18px #ff6b5e}
+@keyframes hpulse{0%,100%{box-shadow:0 0 8px #ffd34d66}50%{box-shadow:0 0 20px #ffd34dcc}}
 @media (min-aspect-ratio:6/5){
   #stage{flex-direction:row}
   #side{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;width:160px;flex:0 0 160px;overflow:auto}
@@ -97,7 +100,7 @@ canvas{touch-action:none;display:block}
     <div class="chip" id="coins"></div>
     <div id="objs"></div>
     <div id="totems"></div>
-    <div id="powers"><button id="bHammer" title="Smash any one gem or obstacle">Hammer <b id="nHammer">0</b></button><button id="bGlass" title="Add 8 seconds">+8 sec <b id="nGlass">0</b></button></div>
+    <div id="powers"><button id="bHammer" title="Smash any one gem or obstacle">&#128296; Hammer <b id="nHammer">0</b></button><button id="bGlass" title="Add 8 seconds">&#8987; +8 sec <b id="nGlass">0</b></button></div>
   </aside>
   <div id="boardwrap"><canvas id="cv"></canvas></div>
 </main>
@@ -809,13 +812,13 @@ const GOLDS=[
 /* hand-designed boards: o = obstacles, p = golden tiles */
 const DESIGNS={
  5:{title:'The Frozen Lake',blurb:'The lake has frozen solid along the shore. Break the ice from the bank.',
-  o:["........","........","........","........","........","..iiii..",".iiiiii.","........"],
+  o:["........","........","........","........","........","..iiii..","..iiii..","........"],
   p:["........","........","........","........","........","..####..",".######.","........"]},
  6:{title:'The Mountain Pass',blurb:'Two great rock walls, snow-capped, with a narrow pass between them.',
-  o:["........","........","........","I......I","iI....Ii","si....is","ss....ss","sss..sss"],
+  o:["........","........","........","........","I......I","iI....Ii","s......s","ss....ss"],
   p:["...##...","..####..","..####..","..####..","..####..","..####..","..####..","...##..."]},
- 7:{title:'The Thaw',blurb:'A long frozen lake between green hillsides, just starting to thaw.',
-  o:["........","........","...ii...","..iiii..","...ii...","...ii...","........","........"],
+ 7:{title:'The Thaw',need:{ice:1},fix:{time:75,goal:2700},blurb:'A long frozen lake between green hillsides, just starting to thaw.',
+  o:["........","........","...ii...","..iiii..","...ii...","........","........","........"],
   p:["........","........","........","##....##","##....##","##....##","##....##","##....##"]},
  8:{title:'The Grand Canal',blurb:'Chained boats line a winding canal. Open it up, stretch by stretch.',
   o:["........","c......c",".c....c.","..c..c..","...c....","........","........","........"],
@@ -871,7 +874,7 @@ function buildLevels(){
     }
     if(o.some(r=>r.some(ch=>ch!=='.')))L.o=o.map(r=>r.join(''));
     const DS=DESIGNS[i];
-    if(DS){L.o=DS.o.slice();L.p=DS.p;if(DS.colors)L.colors=DS.colors;L.design=DS.title;L.blurb=DS.blurb;}
+    if(DS){L.o=DS.o.slice();L.p=DS.p;if(DS.colors)L.colors=DS.colors;if(DS.need)L.need=Object.assign({},DS.need);L.design=DS.title;L.blurb=DS.blurb;}
     const nNeeds=Object.keys(L.need).filter(k=>k!=='idol').length;
     L.time=60+Math.round(d*30/5)*5+(idol?15:0)+nNeeds*5;
     if(idol)L.goal=0;
@@ -881,6 +884,7 @@ function buildLevels(){
       if(nNeeds>=1)rate*=0.6;if(nNeeds>=2)rate*=0.9;
       L.goal=Math.round(L.time*rate/100)*100;
     }
+    if(DS&&DS.fix)Object.assign(L,DS.fix);
     for(const k of ['twin','basic','coins','color','ice','ice2','chain','stone','vine','idol','fuse','rush'])if(has(k)&&!seen[k]){seen[k]=1;L.intro=INTRO[k][0];L.introIcon=INTRO[k][1];break;}
     if(MARKETS[i])L.market=MARKETS[i];
     const SC=SCORECH[i];
@@ -1327,6 +1331,7 @@ function hud(){
   $('bHammer').disabled=!prog.items.hammer||!started||over;
   $('bGlass').disabled=!prog.items.glass||!started||over;
   $('bHammer').classList.toggle('armed',armed==='hammer');
+  $('bHammer').classList.toggle('has',prog.items.hammer>0&&!over);$('bGlass').classList.toggle('has',prog.items.glass>0&&!over);
 }
 
 function bigText(o){const k=texts.filter(t=>t.big&&t.t<0.6).length;o.y+=k*0.85;if(o.y>6.5)o.y-=6;texts.push(o);}
@@ -1940,6 +1945,7 @@ function beginLevel(i,Lx){
   $('map').hidden=true;
   buildSide();$('overlay').hidden=true;hud();
   if(has('cracker'))setTimeout(()=>{if(G&&playing)placeSpecial('B',-1);},900);
+  {const oc=obstacleCounts(G);if(prog.items.hammer>0&&(oc.ice||oc.chain||oc.stone||oc.vine))setTimeout(()=>{if(G&&playing&&!over)toast('You have '+prog.items.hammer+' hammer'+(prog.items.hammer>1?'s':'')+': tap \u{1F528} Hammer, then any frozen or chained gem');},1600);}
 }
 
 function offerDay(){
