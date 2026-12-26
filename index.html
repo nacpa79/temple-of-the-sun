@@ -1910,14 +1910,14 @@ function showMarket(key,back){
   });
 }
 
-const CUSTOMS={name:'Geneva',city:5,leg:1,practice:1,time:30,goal:0,colors:6,need:{tide:10},p:["........","........","........","........","........","........","........","........"],bias:{t:1,p:0.42}};
+const CUSTOMS={name:'Geneva',city:5,leg:1,practice:1,time:30,goal:0,colors:6,need:{fires:6},p:["........","........","........","........","........","........","........","........"],bias:{t:1,p:0.36}};
 function showCustoms(){
   playing=false;over=true;levelIdx=5;
   $('map').hidden=true;setScene(cityScene(5),'dim');
   showPanel('<div class="leg">Arriving in Geneva</div><h1>Swiss Customs</h1><div class="chal">Skill challenge</div>'+
    '<div class="intro story"><div>"Your passport, monsieur." The officer turns your British Passport over and over. "Show me it is genuine. Make the magic work."</div></div>'+
    '<div class="intro"><img alt="" src="'+passIcon(1)+'"><div><b>How passports work:</b> match <b>blue</b> gems, then match blue <b>again</b> with your very next move. Two in a row wakes your British Passport: <b>Thames Tide</b> adds time to the clock. Keep matching blue and it fires again on every blue match while the streak lasts. Cascades don\'t count, only your own moves.</div></div>'+
-   '<p><b>Your goal:</b> earn <b>10 bonus seconds</b> from Thames Tide before the 30-second clock runs out. The board is extra blue today.</p>'+
+   '<p><b>Your goal:</b> fire Thames Tide <b>6 times</b> before the clock runs out. You start with 30 seconds, and every fire adds time. The board is a little extra blue today.</p>'+
    '<p><b>Reward:</b> the officer will lend you <b>two hammers</b> for the frozen lake ahead.</p>'+
    '<div class="btns"><button class="gold" id="bCuGo">Show your passport</button><button id="bCuSkip">Skip (no hammers)</button></div>');
   $('bCuGo').onclick=()=>{ac();beginLevel(5,CUSTOMS);};
@@ -1963,7 +1963,7 @@ function finish(win){
       showPanel('<div class="leg">Swiss Customs</div><h1>Passport Approved!</h1><div class="slam">'+stampSVG(5,true)+'</div><p>"Magnifique. Genuine magic." '+(first?'The officer hands you <b>two hammers</b>: "For the ice, monsieur." Tap <b>Hammer</b> during play, then tap a frozen gem to crack it.':'')+'</p><p style="font-size:13px">Remember: two matches of your passport\'s colour in a row, and it keeps firing while the streak lasts.</p><div class="btns"><button class="gold" id="bCuOn">On to Geneva</button></div>');
       $('bCuOn').onclick=()=>showStart(5);
     }else{sfx.lose();
-      showPanel('<div class="leg">Swiss Customs</div><h1>Not Quite</h1><p>You earned '+(boards[0].st.tide||0)+' of 10 bonus seconds. Tip: after a blue match, look for another blue match straight away. Each blue match while the streak is alive fires Thames Tide again.</p><div class="btns"><button class="gold" id="bCuAg">Try again</button><button id="bCuSk">Skip to Geneva (no hammers)</button></div>');
+      showPanel('<div class="leg">Swiss Customs</div><h1>Not Quite</h1><p>Thames Tide fired '+(boards[0].st.fires||0)+' of 6 times. Tip: after a blue match, look for another blue match straight away. Each blue match while the streak is alive fires Thames Tide again.</p><div class="btns"><button class="gold" id="bCuAg">Try again</button><button id="bCuSk">Skip to Geneva (no hammers)</button></div>');
       $('bCuAg').onclick=()=>{ac();beginLevel(5,CUSTOMS);};
       $('bCuSk').onclick=()=>{prog.genevaSkip=1;saveProg();showStart(5);};
     }
