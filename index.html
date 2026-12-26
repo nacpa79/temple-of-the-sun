@@ -143,6 +143,30 @@ canvas{touch-action:none;display:block}
 #bg svg{width:100%;height:100%;display:block}
 #bg.dim{opacity:.42;filter:saturate(.85)}
 #bg.full{opacity:1}
+#bg img.art{width:100%;height:100%;object-fit:cover;display:block}
+.slam{margin:2px 0 4px}
+.slam svg{width:110px;height:110px;transform:rotate(-14deg);animation:slam .55s cubic-bezier(.3,1.6,.5,1) .25s both;filter:drop-shadow(0 2px 0 #0004)}
+@keyframes slam{0%{transform:scale(3.2) rotate(-30deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(-14deg);opacity:.92}}
+#panel.jp{background:linear-gradient(#f3e7c4,#e6d3a3);color:#3a2410;border-color:#7a4f22}
+#panel.jp h1{color:#5a1a12;text-shadow:none}
+#panel.jp p,#panel.jp .jnote{color:#5a4020}
+#panel.jp button{background:#5a3a1a;color:#f3e7c4;border-color:#3a2410}
+#panel.jp button.gold{background:linear-gradient(#e8c25a,#b08a2a);color:#2a1a08}
+.journal{font-family:Georgia,serif;text-align:center}
+.jtitle{font-size:28px;color:#5a1a12;font-style:italic;margin:4px 0}.jtitle small{display:block;font-size:14px;color:#7a5a32}
+.jnote{font-size:14px;color:#5a4020}
+.jlegs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:10px 0}
+.jleg{background:none!important;border:1px dashed #b89a68!important;padding:4px!important;min-height:96px;color:#7a5a32!important;font-size:12px}
+.jleg.blank span{opacity:.6}
+.jhead{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:#7a5a32}
+.pc{margin:6px auto 10px;max-width:440px;aspect-ratio:16/9;overflow:hidden;border:8px solid #fffaf0;box-shadow:0 3px 8px #0005;transform:rotate(-1.2deg);background:#333}
+.pc svg,.pc img{width:100%;height:100%;display:block;object-fit:cover}
+.jrow{display:flex;gap:12px;align-items:center;justify-content:center;text-align:left;max-width:460px;margin:0 auto}
+.jrow svg{flex:none;transform:rotate(-10deg)}
+.jentry{font-style:italic;font-size:15px;line-height:1.45;color:#3a2410}
+.jstats{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;font-size:13px}
+.jstats span{border:1px solid #b89a68;border-radius:8px;padding:2px 8px}.jstats i{color:#c9b48a;font-style:normal}
+.jblank{margin:30px 0;color:#8a6a42;font-style:italic}
 body{background:transparent!important}
 html{background:radial-gradient(ellipse at 50% 0%,#1f3a38 0%,#0f1d1f 55%,#080e10 100%) fixed #0c1416}
 body.inmarket #hud,body.inmarket #stage{visibility:hidden}
@@ -189,7 +213,8 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
 #map{position:fixed;}
 #msvg{flex:1;min-height:0;width:100%;display:block;touch-action:manipulation}
 #msvg .city:hover circle,#msvg .city:hover rect{filter:brightness(1.15)}
-.mfoot #mall{margin-left:auto;font-size:13px}
+.mfoot #mjour{margin-left:auto;font-size:13px}
+.mfoot #mall{font-size:13px}
 .mfoot #mstats{font-size:13px}
 .mfoot #mreset{opacity:.8;font-size:13px}
 .mfoot{display:flex;gap:8px;justify-content:center;padding:8px;background:linear-gradient(#24190c,#3a2a16);border-top:2px solid #8a6a35;flex-wrap:wrap}
@@ -200,7 +225,7 @@ body.inmarket #hud,body.inmarket #stage{visibility:hidden}
   <div class="mhead"><div class="mt"><div class="mlogo">Around the World in 80 Matches</div><div id="mtitle"></div></div><div class="row"><span class="chip" id="mcoins"></span><span class="chip" id="midol"></span><button id="msnd">Sound: on</button></div></div>
   <svg id="msvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><g id="mstatic"></g><g id="mdyn"></g></svg>
   <div id="arrive"></div>
-  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button><button id="mall">All cities</button><button id="mstats">Level stats</button><button id="mreset">Reset progress</button></div>
+  <div class="mfoot"><button id="mprev">&#9664; Previous leg</button><button id="mworld">Whole world</button><button id="mnext">Next leg &#9654;</button><button class="gold" id="mresume" hidden>Resume city</button><button id="mjour">Journal</button><button id="mall">All cities</button><button id="mstats">Level stats</button><button id="mreset">Reset progress</button></div>
 </div>
 <div id="toast"></div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
@@ -343,9 +368,9 @@ function markClear(G,cleared,spawns){
   for(const k of cleared){
     const t=g[(k/N)|0][k%N];if(!t||t.clr||hit.has(t))continue;hit.add(t);
     if(t.t===IDOL)continue;
-    if(t.ice>0){t.ice--;cracked.push(t);continue;}
-    if(t.vine){t.vine=false;cracked.push(t);continue;}
-    if(t.chain){t.chain=false;cracked.push(t);continue;}
+    if(t.ice>0){t.ice--;t.brk=t.ice?'crack':'ice';cracked.push(t);continue;}
+    if(t.vine){t.vine=false;t.brk='vine';cracked.push(t);continue;}
+    if(t.chain){t.chain=false;t.brk='chain';cracked.push(t);continue;}
     remove(t);
   }
   const adj=[];
@@ -357,7 +382,7 @@ function markClear(G,cleared,spawns){
       if(nt&&!nt.clr&&!hit.has(nt)&&(nt.ice>0||nt.vine||nt.t===STONE)){hit.add(nt);adj.push(nt);}
     }
   }
-  for(const t of adj){if(t.ice>0){t.ice--;cracked.push(t);}else if(t.vine){t.vine=false;cracked.push(t);}else remove(t);}
+  for(const t of adj){if(t.ice>0){t.ice--;t.brk=t.ice?'crack':'ice';cracked.push(t);}else if(t.vine){t.vine=false;t.brk='vine';cracked.push(t);}else remove(t);}
   for(const s of spawns){
     const tile=g[(s.key/N)|0][s.key%N];
     tile.sp=s.sp;if(s.sp==='S')tile.t=-1;tile.born=true;
@@ -775,6 +800,24 @@ const GOLDS=[
  ["........","........","........","...##...","...##...","........","........","........"],
  ["########","#......#","#.####.#","#.#..#.#","#.#..#.#","#.####.#","#......#","########"]
 ];
+/* hand-designed boards: o = obstacles, p = golden tiles */
+const DESIGNS={
+ 5:{title:'The Frozen Lake',blurb:'The lake has frozen solid along the shore. Break the ice from the bank.',
+  o:["........","........","........","........","........",".iiiiii.","iiiIIiii","........"],
+  p:["........","........","........","........","........",".######.","########","........"]},
+ 6:{title:'The Mountain Pass',blurb:'Two great rock walls, snow-capped, with a narrow pass between them.',
+  o:["........","........","........","I......I","iI....Ii","si....is","ss....ss","sss..sss"],
+  p:["...##...","..####..","..####..","..####..","..####..","..####..","..####..","...##..."]},
+ 7:{title:'The Thaw',blurb:'A long frozen lake between green hillsides, just starting to thaw.',
+  o:["........","........","...ii...","..iIIi..","...ii...","...ii...","...ii...","........"],
+  p:["........","........","........","##....##","##....##","##....##","##....##","##....##"]},
+ 8:{title:'The Grand Canal',blurb:'Chained boats line a winding canal. Open it up, stretch by stretch.',
+  o:["........","cc......",".c......",".ccc....","...cc...","....ccc.","........","........"],
+  p:["........","##......",".#......",".###....","...##...","....###.","......##","........"]},
+ 9:{title:'The Colosseum',blurb:'Chained gates ring the arena floor, and the old stands glitter with gold.',
+  o:["........","........","..c..c..","..c..c..","..c..c..","..c..c..","........","........"],
+  p:["..####..",".#....#.","#......#","#......#","#......#","#......#",".#....#.","..####.."]}
+};
 function seeded(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function buildLevels(){
   const seen={},out=[];let idolN=0;
@@ -810,6 +853,8 @@ function buildLevels(){
     if(has('color')){const t=Math.floor(rng()*L.colors);L.need.color=[t,26+Math.round(20*d)];}
     if(has('gold'))L.p=pick([GOLDS[3],GOLDS[4],GOLDS[7]]);
     if(o.some(r=>r.some(ch=>ch!=='.')))L.o=o.map(r=>r.join(''));
+    const DS=DESIGNS[i];
+    if(DS){L.o=DS.o.slice();L.p=DS.p;L.design=DS.title;L.blurb=DS.blurb;}
     const nNeeds=Object.keys(L.need).filter(k=>k!=='idol').length;
     L.time=60+Math.round(d*30/5)*5+(idol?15:0)+nNeeds*5;
     if(idol)L.goal=0;
@@ -1170,6 +1215,9 @@ function drawTile(tile,px,py,sc,alpha,time){
     ctx.beginPath();ctx.moveTo(-w*0.34,-w*0.1);ctx.lineTo(-w*0.1,-w*0.34);ctx.moveTo(-w*0.3,w*0.12);ctx.lineTo(w*0.12,-w*0.3);
     if(tile.ice>1){ctx.moveTo(w*0.08,w*0.34);ctx.lineTo(w*0.34,w*0.08);ctx.moveTo(-w*0.05,w*0.3);ctx.lineTo(w*0.3,-w*0.05);}
     ctx.stroke();
+    if(tile.brk==='crack'){ctx.strokeStyle='rgba(40,90,120,.75)';ctx.lineWidth=1.6;ctx.beginPath();
+      ctx.moveTo(-w*0.46,-w*0.05);ctx.lineTo(-w*0.18,w*0.04);ctx.lineTo(-w*0.04,-w*0.16);ctx.lineTo(w*0.2,w*0.02);ctx.lineTo(w*0.46,-w*0.12);
+      ctx.moveTo(-w*0.04,-w*0.16);ctx.lineTo(w*0.02,-w*0.46);ctx.moveTo(w*0.2,w*0.02);ctx.lineTo(w*0.12,w*0.46);ctx.moveTo(-w*0.18,w*0.04);ctx.lineTo(-w*0.3,w*0.4);ctx.stroke();}
   }
   ctx.restore();
 }
@@ -1410,6 +1458,7 @@ function drawTfx(time){
     const k=f.t/f.dur;
     ctx.save();
     switch(f.k){
+      case 'crk':{const x=X(f.x),y=Y(f.y);ctx.globalAlpha=1-k;ctx.strokeStyle='#ffffff';ctx.lineWidth=cs*0.06;ctx.beginPath();for(let i=0;i<6;i++){const a=i*1.05+0.3;ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*cs*0.5*(0.5+k),y+Math.sin(a)*cs*0.5*(0.5+k));}ctx.stroke();break;}
       case 'paint':{
         const x=X(f.x),y=Y(f.y),C=COL[f.color];
         ctx.globalAlpha=k<0.3?1:(1-k)/0.7;
@@ -1555,7 +1604,7 @@ function goalChips(Lv){
   if(n.color)out.push('<div class="chip"><img alt="" src="'+makeIcon(n.color[0])+'"><span>Collect '+n.color[1]+' '+CNAME[n.color[0]]+'</span></div>');
   return '<div class="goals">'+out.join('')+'</div>';
 }
-function showPanel(html){$('panel').innerHTML=html;$('overlay').hidden=false;$('panel').scrollTop=0;}
+function showPanel(html){$('panel').classList.remove('jp');$('panel').innerHTML=html;$('overlay').hidden=false;$('panel').scrollTop=0;}
 
 /* ---------- illustrated city scenes (markets + level backdrops) ---------- */
 const SCENE_ORDER=['paris','rome','istanbul','cairo','mumbai','kathmandu','bangkok','beijing','tokyo','honolulu','cusco','rio','mexico','sanfrancisco','newyork','london'];
@@ -1711,9 +1760,12 @@ function sceneSVG(key){
   return s+'</svg>';
 }
 let sceneKey=null;
+/* painted art: city index -> image file (added as artwork arrives) */
+const ART={};
+const cityScene=i=>ART[i]?'art:'+i:legScene(LEVELS[i].leg);
 function setScene(key,mode){
   const bg=$('bg');
-  if(key!==sceneKey){bg.innerHTML=key?sceneSVG(key):'';sceneKey=key;}
+  if(key!==sceneKey){bg.innerHTML=!key?'':key.startsWith('art:')?'<img class="art" alt="" src="'+ART[+key.slice(4)]+'">':sceneSVG(key);sceneKey=key;}
   bg.className=mode==='full'?'full':'dim';
 }
 
@@ -1751,8 +1803,8 @@ function showStart(i){
   playing=false;over=true;
   levelIdx=i;const Lv=LEVELS[i];
   $('map').hidden=true;
-  setScene(legScene(Lv.leg),'dim');
-  let h=cityTitle(i)+(Lv.ch?'<div class="chal">Special challenge: '+Lv.chTitle+'</div><div class="intro story"><div>'+Lv.story+'</div></div>':'<p class="blurb">'+Lv.blurb+'</p>')+goalChips(Lv)+histLine(i)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
+  setScene(cityScene(i),'dim');
+  let h=cityTitle(i)+(Lv.ch?'<div class="chal">Special challenge: '+Lv.chTitle+'</div><div class="intro story"><div>'+Lv.story+'</div></div>':'<p class="blurb">'+(Lv.design?'<b>'+Lv.design+'.</b> ':'')+Lv.blurb+'</p>')+goalChips(Lv)+histLine(i)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
   if(Lv.intro){
     const ic=Lv.introIcon&&ICON[Lv.introIcon]?'<img alt="" src="'+ICON[Lv.introIcon]()+'">':'';
     h+='<div class="intro">'+ic+'<div>'+Lv.intro+'</div></div>';
@@ -1831,7 +1883,7 @@ function showMarket(key,back){
 
 function beginLevel(i){
   levelIdx=i;L=LEVELS[i];
-  setScene(legScene(L.leg),'dim');
+  setScene(cityScene(levelIdx),'dim');
   G=makeBoard(L,Math.random);
   if(has('lucky'))G.coinRate=1/12;
   if(has('goldpan'))G.goldVal=60;
@@ -1863,6 +1915,7 @@ function finish(win){
   over=true;playing=false;armed=null;
   let stars=0;const left=Math.ceil(Math.max(0,timeLeft));let bonus=0;const first=!prog.stars[levelIdx];
   recordPlay(levelIdx,win,V().score,win?left:0);
+  {const hh=hist[levelIdx];const bc=boards[0]&&boards[0].st?boards[0].st.combo||0:0;if(hh&&bc>(hh.combo||0)){hh.combo=bc;saveHist();}}
   if(win){
     stars=1+(timeLeft>=L.time*0.2?1:0)+(timeLeft>=L.time*0.4?1:0);
     G.score+=left*10;bonus=3+3*stars;
@@ -1877,7 +1930,7 @@ function finish(win){
     const idolMsg=L.idol?'<div class="intro"><img alt="" src="'+ICON.idol()+'"><div><b>Idol piece '+L.idol+' of 4 recovered!</b> '+(Object.keys(prog.idol).length>=4?'<b>All four pieces are yours: the Golden Idol is whole again!</b> Merchants everywhere will honour it: every market is now 10% cheaper.':'You now hold '+Object.keys(prog.idol).length+' of the 4 pieces of the Golden Idol. Rebuild it for 10% off at every market.')+'</div></div>':'';
     const last=levelIdx>=LEVELS.length-1;
     const mkMsg=L.market?'<div class="intro"><div><b>'+MARKET_INFO[L.market].title+' is open!</b> '+MARKET_INFO[L.market].tag+'.'+(first&&marketsReached()===1?' Markets are the only place to buy passports and travel goods, and you can come back to any market you\'ve reached from the map.':'')+'</div></div>':'';
-    h=(last?'<h1>Around the World!</h1><p class="blurb">You made it back to London: the wager is won!'+(prog.dayBonus&&prog.extraDay?' And thanks to the day you gained at the Date Line, you arrived a day early, just like Phileas Fogg: +150 coins!':'')+'</p>':'<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>City Conquered!</h1>')+'<div class="stars">'+starsHtml(stars)+'</div>'+idolMsg+mkMsg+'<p>Score '+V().score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
+    h=(last?'<h1>Around the World!</h1><p class="blurb">You made it back to London: the wager is won!'+(prog.dayBonus&&prog.extraDay?' And thanks to the day you gained at the Date Line, you arrived a day early, just like Phileas Fogg: +150 coins!':'')+'</p>':'<div class="leg">'+LEVELS[levelIdx].name+'</div><h1>City Conquered!</h1>')+'<div class="stars">'+starsHtml(stars)+'</div>'+(last?'':'<div class="slam">'+stampSVG(levelIdx,true)+'</div>')+idolMsg+mkMsg+'<p>Score '+V().score+(left?' (includes '+left*10+' for '+left+' spare seconds)':'')+'</p>'+coinLine+'<div class="btns">'+
       (L.market?'<button class="gold" id="bMk">Visit the market</button>':'')+
       (!last?'<button'+(L.market?'':' class="gold"')+' id="bNext">Travel to '+LEVELS[levelIdx+1].name+'</button>':'')+'<button id="bAgain">Replay</button><button id="bLv">Map</button></div>';
   }else{
@@ -1887,6 +1940,7 @@ function finish(win){
   }
   h=h.replace('<div class="btns">',histLine(levelIdx)+'<div class="btns">');
   showPanel(h);
+  if(win)setTimeout(()=>{sfx.crack();shake=8;},420);
   const goNext=()=>travelTo(levelIdx+1,()=>showStart(levelIdx+1));
   const n=$('bNext');if(n)n.onclick=goNext;
   const m=$('bMk');if(m)m.onclick=()=>showMarket(L.market,levelIdx<LEVELS.length-1?goNext:showMap);
@@ -2095,6 +2149,140 @@ function showAll(){
   $('panel').querySelectorAll('.ac[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;gateCity(i,()=>showStart(i));});
 }
 $('mall').onclick=showAll;
+/* ---------- travel journal ---------- */
+const JOURNAL=[
+"Wagered twenty thousand pounds at the Reform Club that I can circle the globe. Passepartout has packed eleven hats. We leave at once.",
+"Consulted the finest maps in Oxford. A librarian shushed Passepartout for gasping at the size of Asia.",
+"The white cliffs, the ferry and a stiff sea breeze. Passepartout lost one hat overboard. Ten remain.",
+"First taste of France. Passepartout insists the bread here is better than in Paris. He has not yet been to Paris.",
+"Paris! Passepartout is home and visibly delighted. He has bought a new hat, which I suspect was the plan all along.",
+"The lake has frozen along the shore. Passepartout attempted to skate and has since given up skating.",
+"The Matterhorn at sunrise is the most magnificent thing I have ever seen. My enthusiasm faded somewhat on learning we must cross the mountains. Passepartout has bought a remarkably expensive pair of boots.",
+"Villas, boats and a lake slowly thawing in the spring sun. Passepartout fed the swans an entire loaf.",
+"Arrived shortly before sunset. Passepartout is concerned that every street in the city appears to be flooded.",
+"All roads lead to Rome, and apparently so do all the merchants. Passepartout haggled for a passport and won.",
+"Two cities facing each other across the Danube. Passepartout keeps waving to himself across the river.",
+"Ancient columns everywhere. Passepartout asked a philosopher for directions and received a lecture instead.",
+"White houses, blue domes and a very steep climb. Passepartout counted 588 steps and complained about each one.",
+"A lost city of marble. Passepartout found a coin from the time of the Romans and spent it immediately.",
+"Where two continents meet. Passepartout became hopelessly lost in the Grand Bazaar and emerged with a carpet.",
+"A busy harbour of crates and cargo. Passepartout was briefly mistaken for a stevedore and put to work.",
+"Stood before the Great Pyramid. Passepartout tried to count the stones and fell asleep somewhere past four hundred.",
+"Temples older than history. Passepartout has taken to bowing to the statues, just in case.",
+"Sailed the Nile on a felucca. Passepartout is convinced a crocodile winked at him.",
+"Cairo's markets are a riot of colour and noise. Passepartout bought a fez and refuses to remove it.",
+"The Treasury carved from rose-red stone. Passepartout is sure the treasure is still inside somewhere.",
+"Red sands and enormous silence. Passepartout has befriended a camel named Harold.",
+"Frankincense and forts above the harbour. Passepartout smells delightful.",
+"A strange island of dragon's blood trees. Passepartout will not stand under them.",
+"The Gateway of India and a thousand market stalls. Passepartout has fallen in love with chutney.",
+"The Pink City. Passepartout asked why it is pink and was told to admire it rather than question it.",
+"The Taj Mahal by moonlight. Even Passepartout was quiet for a full minute.",
+"Dawn on the Ganges, lamps floating on the water. A day I shall not forget.",
+"Tea gardens on the hills and a little train that climbs in zigzags. Passepartout has drunk nine cups.",
+"Temples, prayer flags and the Himalayas beyond. Passepartout attempted to haggle with a monk. The monk won.",
+"Mangrove forests full of tigers. Passepartout sleeps with the lamp lit.",
+"Golden pagodas everywhere. Passepartout has been blessed by three separate monks and feels much improved.",
+"Lanterns floating into the night sky. Passepartout released one with a wish. He refuses to say what it was.",
+"An ancient temple swallowed by the jungle. We are not the first explorers here, but we may be the dampest.",
+"A floating market on the river. Passepartout bought a mango from a boat while standing in another boat.",
+"Limestone islands rising from a green sea. Passepartout says they look like the backs of sleeping dragons.",
+"A harbour full of junks and steamers. Passepartout has learned to say 'too expensive' in Cantonese.",
+"Strange mountains like sugarloaves along the Li River. Passepartout is painting them, badly.",
+"The old capital. Passepartout claims to have counted every soldier in the clay army. He has not.",
+"The Forbidden City. We were not permitted in. Passepartout bought firecrackers instead.",
+"Palaces under the mountains. Passepartout ate something very spicy and has not yet recovered.",
+"A city of merchants and good food. Passepartout has eaten a dozen dumplings and asked for more.",
+"A thousand temple gates and falling cherry blossoms. Passepartout has a petal in his hat and will not remove it.",
+"The perfect cone of Fuji, white with snow. Passepartout says it is the finest hat he has ever seen.",
+"The great city of Edo, now Tokyo. Passepartout briefly joined a troupe of acrobats. We nearly missed the ship.",
+"A quiet island in the middle of the ocean. Passepartout has begun talking to the seagulls.",
+"A tiny atoll. The birds outnumber us a thousand to one and have made their opinion of us clear.",
+"Waterfalls and green cliffs. Passepartout says this is where he will retire.",
+"A volcano that sleeps, mostly. Passepartout is keeping one eye on it.",
+"Leis of flowers, warm surf and a lively market. Passepartout has learned the hula. Badly.",
+"Black sand and turquoise water. Passepartout has decided he never wants to leave. I have reminded him of the wager.",
+"Great stone heads gazing out to sea. Passepartout feels they are judging him.",
+"Giant tortoises older than the Queen. Passepartout tried to race one and lost.",
+"The City of Kings. Passepartout tried a guinea pig. He has asked me not to mention it.",
+"The ancient Inca capital, very high up. Passepartout is short of breath and blames the altitude, not the pastries.",
+"A lost city in the clouds. The view is worth every one of the many, many stairs.",
+"Reed islands on the highest lake in the world. Passepartout fell in. The water was cold.",
+"The greatest river on earth. Passepartout counted eleven kinds of insect before breakfast.",
+"Thundering waterfalls and rainbows. Passepartout's hat is soaked through.",
+"Carnival in Rio! Passepartout danced until dawn and has lost his voice.",
+"Old walls and a sunny harbour. Passepartout swears a parrot stole his biscuit.",
+"The great canal between two oceans. Passepartout waved at the Pacific and the Atlantic in the same afternoon.",
+"Temples rising above the jungle canopy. Passepartout was chased by a very small monkey.",
+"The great stepped pyramid. Passepartout clapped at the foot of the stairs and the echo answered like a bird.",
+"A grand city built on a lake. Passepartout has discovered chocolate the way it was meant to be drunk.",
+"The canyon is a mile deep and painted in every shade of red. Words fail me. Passepartout's do not.",
+"A silver-mining town. Passepartout has acquired a pickaxe and a gleam in his eye.",
+"The hottest place we have yet visited. Passepartout has drunk all the water and most of mine.",
+"Granite cliffs and frozen waterfalls. Passepartout shouted to hear the echo. It came back twice.",
+"Gold Rush city on the bay. Passepartout panned for gold and found three flakes and a boot.",
+"Geysers, boiling mud and a great deal of steam. Passepartout's eyebrows have survived, barely.",
+"Over the Rockies by train, through the snow. The cook is doing his best and it is not enough.",
+"Two cities that cannot agree which one is better. Passepartout has wisely taken no side.",
+"The falls are frozen at the edges. Passepartout has bought a souvenir barrel and plans to keep it that way.",
+"New York at last! Passepartout climbed to the top of the tallest building and could see the ship to Europe.",
+"Fog, icebergs and the smell of fish. Passepartout is wearing all his remaining hats at once.",
+"A little town beneath snowy mountains, and the northern lights dancing overhead. Passepartout wept, and so, a little, did I.",
+"Castles and bagpipes. Passepartout tried on a kilt and has declared it a very sensible garment.",
+"Home soil at last! The docks are busy and the train to London leaves within the hour.",
+"Back at the Reform Club. The clock is ticking. Passepartout is brushing his last hat."
+];
+const STAMPCOL=['#8a1424','#1f4f8a','#1f6a4a','#9a5a14','#7a2a7a','#a8321a','#2a6a3a','#8a1424','#5a2a8a','#1a6a8a','#1f4f8a','#2a6a3a','#9a5a14','#a8321a','#3a3a8a','#1f4f8a'];
+function stampSVG(i,big){
+  const L=LEVELS[i],col=STAMPCOL[L.leg],nm=L.name.toUpperCase(),id='sp'+i;
+  return '<svg class="jstamp" viewBox="0 0 120 120" width="'+(big?150:110)+'"><defs><path id="'+id+'" d="M60 60 m-40 0 a40 40 0 1 1 80 0 a40 40 0 1 1 -80 0"/></defs>'+
+  (big?'<circle cx="60" cy="60" r="58" fill="#f3e7c4"/>':'')+'<g fill="none" stroke="'+col+'" opacity=".85"><circle cx="60" cy="60" r="55" stroke-width="4"/><circle cx="60" cy="60" r="48" stroke-width="1.5"/><circle cx="60" cy="60" r="30" stroke-width="1.5"/></g>'+
+  '<text fill="'+col+'" font-family="Georgia,serif" font-size="'+(nm.length>14?8:10)+'" font-weight="bold" letter-spacing="1.5"><textPath href="#'+id+'" startOffset="0">'+nm+' &#183; STOP '+(i+1)+' &#183; 1872 &#183;</textPath></text>'+
+  '<text x="60" y="58" text-anchor="middle" fill="'+col+'" font-family="Georgia,serif" font-size="11" font-weight="bold">DAY</text><text x="60" y="76" text-anchor="middle" fill="'+col+'" font-family="Georgia,serif" font-size="20" font-weight="bold">'+(i+1)+'</text></svg>';
+}
+function legStampSVG(k,gold){
+  const col=gold?'#b8860b':STAMPCOL[k];
+  return '<svg viewBox="0 0 120 90" width="120"><rect x="4" y="4" width="112" height="82" rx="10" fill="'+(gold?'#fff4c8':'none')+'" stroke="'+col+'" stroke-width="4"/><rect x="11" y="11" width="98" height="68" rx="6" fill="none" stroke="'+col+'" stroke-width="1.5"/>'+
+  '<text x="60" y="34" text-anchor="middle" fill="'+col+'" font-family="Georgia,serif" font-size="10" font-weight="bold" letter-spacing="1">LEG '+(k+1)+'</text>'+
+  '<text x="60" y="52" text-anchor="middle" fill="'+col+'" font-family="Georgia,serif" font-size="'+(LEGS[k].length>18?8:9.5)+'">'+LEGS[k].replace(/^The /,'').toUpperCase()+'</text>'+
+  '<text x="60" y="70" text-anchor="middle" fill="'+col+'" font-family="Georgia,serif" font-size="11">'+(gold?'&#9733; &#9733; &#9733;':'COMPLETED')+'</text></svg>';
+}
+function postcard(i){
+  const L=LEVELS[i];
+  if(ART[i])return '<div class="pc"><img alt="" src="'+ART[i]+'"></div>';
+  return '<div class="pc">'+sceneSVG(legScene(L.leg))+'</div>';
+}
+let jPage=-1;
+function showJournal(p){
+  if(p!==undefined)jPage=p;
+  let h='<div class="journal">';
+  if(jPage<0){
+    let tot=0;LEVELS.forEach((L,i)=>{if(prog.stars[i])tot++;});
+    h+='<div class="jtitle">The Travel Journal<small>of Phileas Fogg, Esq.</small></div><p class="jnote">'+tot+' of 80 pages written. Each leg you finish earns its stamp; three stars in all five cities turns it gold.</p><div class="jlegs">';
+    for(let k=0;k<16;k++){
+      let done=true,gold=true;for(let i=k*5;i<k*5+5;i++){const s2=prog.stars[i]||0;if(!s2)done=false;if(s2<3)gold=false;}
+      h+='<button class="jleg'+(done?'':' blank')+'" data-p="'+k*5+'">'+(done?legStampSVG(k,gold):'<span>Leg '+(k+1)+'<br>'+LEGS[k]+'</span>')+'</button>';
+    }
+    h+='</div>';
+  }else{
+    const i=jPage,L=LEVELS[i],s2=prog.stars[i]||0,hh=hist[i]||{};
+    h+='<div class="jhead">Leg '+(L.leg+1)+' &middot; '+LEGS[L.leg]+'</div>';
+    if(!s2){
+      h+='<h1>'+L.name+'</h1><div class="jblank">This page is still blank.<br>'+(i<=unlocked()?'Complete '+L.name+' to write it.':'Keep travelling to reach '+L.name+'.')+'</div>';
+    }else{
+      h+='<h1>'+L.name+'</h1>'+postcard(i)+'<div class="jrow">'+stampSVG(i)+'<div class="jentry">&ldquo;'+JOURNAL[i]+'&rdquo;</div></div>'+
+      '<div class="jstats"><span>'+'&#9733;'.repeat(s2)+'<i>'+'&#9733;'.repeat(3-s2)+'</i></span>'+(hh.best?'<span>Best score '+hh.best+'</span>':'')+(hh.combo?'<span>Best combo x'+hh.combo+'</span>':'')+(L.idol&&prog.idol&&prog.idol[L.idol]?'<span>Idol piece '+L.idol+' found</span>':'')+(L.market?'<span>'+MARKET_INFO[L.market].title+'</span>':'')+'</div>';
+    }
+  }
+  h+='</div><div class="btns">'+(jPage>=0?'<button id="jPrev"'+(jPage<=0?' disabled':'')+'>&#9664; Page</button><button id="jIdx">Contents</button><button id="jNext"'+(jPage>=79?' disabled':'')+'>Page &#9654;</button>':'')+'<button class="gold" id="jClose">Close journal</button></div>';
+  showPanel(h);$('panel').classList.add('jp');
+  const close=()=>{$('panel').classList.remove('jp');$('overlay').hidden=true;};
+  $('jClose').onclick=close;
+  if(jPage>=0){$('jPrev').onclick=()=>showJournal(jPage-1);$('jNext').onclick=()=>showJournal(jPage+1);$('jIdx').onclick=()=>showJournal(-1);}
+  $('panel').querySelectorAll('.jleg').forEach(b=>b.onclick=()=>showJournal(+b.dataset.p));
+}
+
+$('mjour').onclick=()=>showJournal(-1);
 $('mreset').onclick=()=>{
   showPanel('<h1>Start Over?</h1><p>This erases all your stars, coins, passports, travel goods, idol pieces and your Extra Day, and sends you back to London. It can\'t be undone.</p><div class="btns"><button id="bRstNo" class="gold">Keep my progress</button><button id="bRstYes">Yes, reset everything</button></div>');
   $('bRstNo').onclick=()=>{$('overlay').hidden=true;};
@@ -2104,7 +2292,7 @@ $('mreset').onclick=()=>{
     $('overlay').hidden=true;showMap();toast('Progress reset - bon voyage!');
   };
 };
-$('mresume').onclick=()=>{$('map').hidden=true;setScene(legScene(L.leg),'dim');playing=true;};
+$('mresume').onclick=()=>{$('map').hidden=true;setScene(cityScene(levelIdx),'dim');playing=true;};
 $('msnd').onclick=()=>{muted=!muted;$('msnd').textContent='Sound: '+(muted?'off':'on');$('bSnd').textContent='Sound: '+(muted?'off':'on');ac();};
 window.addEventListener('resize',()=>{if(!$('map').hidden&&mapLeg!==null){mapVB=legBox(mapLeg);drawMap();}});
 
@@ -2166,6 +2354,16 @@ $('bGlass').onclick=()=>{if(!canPlay()||!prog.items.glass)return;prog.items.glas
 function showHint(){const m=findMoves(G.grid,true);if(m.length)hint=[G.grid[m[0][0][0]][m[0][0][1]],G.grid[m[0][1][0]][m[0][1][1]]];}
 
 /* effects */
+function debris(c,r,kind){
+  const R=()=>Math.random();
+  const add=(n,f)=>{for(let i=0;i<n;i++){const a=R()*6.283,s=f.sp*(0.5+R());parts.push(Object.assign({x:c+0.5+(R()-0.5)*0.5,y:r+0.5+(R()-0.5)*0.5,vx:Math.cos(a)*s,vy:Math.sin(a)*s-f.up,life:f.life*(0.7+R()*0.6),t:0,rot:R()*6.283,vr:(R()-0.5)*14,sz:f.sz*(0.7+R()*0.6)},f.p));}};
+  if(kind==='ice'){add(9,{sp:3.5,up:2,life:0.8,sz:0.16,p:{shape:'shard',col:'#dff6ff',g:1}});add(8,{sp:2,up:1,life:0.5,sz:0.05,p:{col:'#ffffff'}});}
+  else if(kind==='crack'){add(5,{sp:2,up:1.5,life:0.6,sz:0.09,p:{shape:'shard',col:'#e8f8ff',g:1}});tfx.push({k:'crk',x:c,y:r,t:0,dur:0.35});}
+  else if(kind==='chain'){add(6,{sp:4,up:2.5,life:0.9,sz:0.11,p:{shape:'link',col:'#d8dde0',g:1}});add(6,{sp:5,up:1,life:0.25,sz:0.04,p:{col:'#ffe9a8'}});}
+  else if(kind==='vine'){add(6,{sp:1.6,up:0.5,life:1.1,sz:0.12,p:{shape:'leaf',col:'#62c24a',g:0.35}});add(3,{sp:1,up:0.3,life:0.9,sz:0.22,p:{shape:'curl',col:'#3f8f2f',g:0.2}});}
+  else if(kind==='rock'){add(8,{sp:3,up:2.5,life:0.9,sz:0.13,p:{shape:'rock',col:'#9a958a',g:1.2}});add(10,{sp:1.5,up:0.5,life:0.7,sz:0.08,p:{col:'rgba(190,180,160,.6)',g:-0.1}});}
+  else if(kind==='crate'){add(7,{sp:3.5,up:3,life:0.9,sz:0.18,p:{shape:'plank',col:'#a9773f',g:1.2}});}
+}
 function burst(c,r,t,n,colOverride){
   const col=colOverride||(t>=0?COL[t].l:t===STONE?'#b5b0a2':'#ffe38a');
   for(let i=0;i<n;i++){
@@ -2201,8 +2399,8 @@ function handleEvent(ev){
     if(ev.cracked.length)sfx.crack();
     if(ev.defused&&!over&&started){addTime(ev.defused);}
     let sx=0,sy=0;
-    for(const rm of ev.removed){burst(rm.tile.x,rm.tile.y,rm.tile.t,ev.fx.length?14:7);sx+=rm.tile.x;sy+=rm.tile.y;}
-    for(const t of ev.cracked)burst(t.x,t.y,0,10,'#dff6ff');
+    for(const rm of ev.removed){if(rm.tile.t===STONE)debris(rm.tile.x,rm.tile.y,rm.tile.crate?'crate':'rock');else burst(rm.tile.x,rm.tile.y,rm.tile.t,ev.fx.length?14:7);sx+=rm.tile.x;sy+=rm.tile.y;}
+    for(const t of ev.cracked)debris(t.x,t.y,t.brk||'ice');
     for(const f of ev.fx){effects.push({sp:f.sp,r:f.y,c:f.x,t:0});shake=Math.max(shake,f.sp==='S'?14:8);}
     const n=Math.max(1,ev.removed.length);
     if(ev.removed.length)texts.push({x:sx/n,y:sy/n,t:0,s:'+'+ev.points+(ev.combo>=2?'  combo x'+ev.combo:''),big:false});
@@ -2261,7 +2459,7 @@ function update(dt){
       }
     }
   }
-  parts.forEach(p=>{p.t+=dt;p.vy+=9*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;});parts=parts.filter(p=>p.t<p.life);
+  parts.forEach(p=>{p.t+=dt;p.vy+=9*(p.g===undefined?1:p.g)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.vr)p.rot+=p.vr*dt;});parts=parts.filter(p=>p.t<p.life);
   texts.forEach(t=>t.t+=dt);texts=texts.filter(t=>t.t<1.1);
   effects.forEach(e=>e.t+=dt);effects=effects.filter(e=>e.t<0.5);
   updateTfx(dt);
@@ -2371,7 +2569,16 @@ function drawBoard(time,ox){
   for(const p of parts){
     if((p.b||0)!==curB)continue;
     ctx.globalAlpha=Math.max(0,1-p.t/p.life);ctx.fillStyle=p.col;
-    ctx.beginPath();ctx.arc(pad+p.x*cs,pad+p.y*cs,p.sz*cs,0,6.283);ctx.fill();
+    if(p.shape){
+      const z=p.sz*cs;ctx.save();ctx.translate(pad+p.x*cs,pad+p.y*cs);ctx.rotate(p.rot);
+      if(p.shape==='shard'){ctx.beginPath();ctx.moveTo(0,-z);ctx.lineTo(z*0.55,z*0.6);ctx.lineTo(-z*0.4,z*0.3);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1;ctx.stroke();}
+      else if(p.shape==='link'){ctx.beginPath();ctx.ellipse(0,0,z,z*0.55,0,0,6.283);ctx.strokeStyle='#33393c';ctx.lineWidth=z*0.7;ctx.stroke();ctx.strokeStyle=p.col;ctx.lineWidth=z*0.35;ctx.stroke();}
+      else if(p.shape==='leaf'){ctx.beginPath();ctx.ellipse(0,0,z,z*0.45,0,0,6.283);ctx.fill();ctx.strokeStyle='#1d4a17';ctx.lineWidth=1;ctx.stroke();}
+      else if(p.shape==='curl'){const k=p.t/p.life;ctx.beginPath();for(let a=0;a<6*(1-k)+0.5;a+=0.3){const rr2=z*(1-a/7);ctx.lineTo(Math.cos(a)*rr2,Math.sin(a)*rr2);}ctx.strokeStyle=p.col;ctx.lineWidth=z*0.25;ctx.lineCap='round';ctx.stroke();}
+      else if(p.shape==='rock'){ctx.beginPath();ctx.moveTo(-z,-z*0.3);ctx.lineTo(-z*0.2,-z);ctx.lineTo(z*0.9,-z*0.4);ctx.lineTo(z*0.6,z*0.8);ctx.lineTo(-z*0.6,z*0.7);ctx.closePath();ctx.fill();ctx.strokeStyle='#4a463e';ctx.lineWidth=1.5;ctx.stroke();}
+      else if(p.shape==='plank'){ctx.fillRect(-z,-z*0.25,z*2,z*0.5);ctx.strokeStyle='#5a3a1a';ctx.lineWidth=1.5;ctx.strokeRect(-z,-z*0.25,z*2,z*0.5);}
+      ctx.restore();
+    }else{ctx.beginPath();ctx.arc(pad+p.x*cs,pad+p.y*cs,p.sz*cs,0,6.283);ctx.fill();}
   }
   ctx.globalAlpha=1;
   for(const t of texts){
