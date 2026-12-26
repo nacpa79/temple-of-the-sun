@@ -241,7 +241,8 @@ const N=8, NT=6, POP_T=0.2, GRAV=70, COMBO_WIN=0.9, STONE=-3, IDOL=-4;
 const key=(r,c)=>r*N+c;
 function mk(t,sp){return {t:t,sp:sp||null,x:0,y:0,r:0,c:0,tr:0,tc:0,fall:false,vy:0,clr:false,ct:0,lock:false,sw:false,ice:0,chain:false,coin:false,vine:false,fuse:0};}
 let NC=NT;
-function randType(rng){return Math.floor(rng()*NC);}
+let BIAS=null;
+function randType(rng){if(BIAS&&rng()<BIAS.p)return BIAS.t;return Math.floor(rng()*NC);}
 const movable=t=>!!t&&!t.ice&&!t.chain&&!t.vine&&t.t!==STONE&&t.t!==IDOL;
 function isStable(t){return !!t&&!t.clr&&!t.lock&&!t.fall&&Math.abs(t.x-t.tc)<0.02&&Math.abs(t.y-t.tr)<0.02;}
 function val(grid,r,c,so){const t=grid[r][c];return(t&&t.t>=0&&!t.clr&&!t.ice&&!t.vine&&(!so||isStable(t)))?t.t:-1;}
@@ -642,6 +643,7 @@ function needStatus(G,L){
   if(n.streak){const h=Math.min(n.streak,st.streak||0);out.push({k:'streak',text:'Streak '+h+' / '+n.streak,done:h>=n.streak});}
   if(n.combo){const h=Math.min(n.combo,st.combo||0);out.push({k:'combo',text:'Combo x'+h+' / x'+n.combo,done:h>=n.combo});}
   if(n.specials){const h=Math.min(n.specials,st.specials||0);out.push({k:'specials',text:h+' / '+n.specials+' specials',done:h>=n.specials});}
+  if(n.tide){const h=Math.min(n.tide,st.tide||0);out.push({k:'tide',text:h+' / '+n.tide+' bonus sec',done:h>=n.tide});}
   if(n.fires){const h=Math.min(n.fires,st.fires||0);out.push({k:'fires',text:h+' / '+n.fires+' magic',done:h>=n.fires});}
   if(n.smash){const h=Math.min(n.smash,G.smashed||0);out.push({k:'smash',text:h+' / '+n.smash+' crates',done:h>=n.smash});}
   if(n.idol){const got=G.idolsGot>=n.idol;out.push({k:'idol',text:got?'Rescued':(oc.idolDepth===null?'...':oc.idolDepth+' rows to go'),done:got});}
@@ -1265,7 +1267,7 @@ const ICON={crate:()=>makeIcon(STONE,{crate:true}),key:()=>{if(iconCache.key)ret
 /* ---- side panel ---- */
 const hc={};
 function setText(id,v){if(hc[id]!==v){hc[id]=v;$(id).textContent=v;}}
-function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():n.k==='vine'?ICON.vine():n.k==='idol'?ICON.idol():n.k==='key'?ICON.key():n.k==='coins'?ICON.coin():n.k==='smash'?ICON.crate():n.k==='fires'?passIcon(1):n.k==='streak'?makeIcon(3):n.k==='combo'?makeIcon(4,{sp:'H'}):n.k==='specials'?makeIcon(2,{sp:'B'}):ICON.stone();}
+function needIcon(n){return n.k==='color'?makeIcon(n.t):n.k==='ice'?ICON.ice():n.k==='chain'?ICON.chain():n.k==='vine'?ICON.vine():n.k==='idol'?ICON.idol():n.k==='key'?ICON.key():n.k==='coins'?ICON.coin():n.k==='smash'?ICON.crate():n.k==='fires'||n.k==='tide'?passIcon(1):n.k==='streak'?makeIcon(3):n.k==='combo'?makeIcon(4,{sp:'H'}):n.k==='specials'?makeIcon(2,{sp:'B'}):ICON.stone();}
 function buildSide(){
   const ns=needStatus(V(),L);
   $('objs').innerHTML=ns.map((n,i)=>'<div class="chip" id="ob'+i+'"><img alt="" src="'+needIcon(n)+'"><span></span></div>').join('');
@@ -1394,7 +1396,7 @@ function fireTotem(T){
     case 'rain':{
       const drops=[];for(let i=0;i<60;i++)drops.push({x:Math.random()*8,y:Math.random()*9-1,sp:7+Math.random()*5});
       tfx.push({k:'rain',drops,t:0,dur:1.3});
-      addTime([3,5,7][tier-1]);
+      addTime([3,5,7][tier-1]);if(boards[0]&&boards[0].st&&started&&!over)boards[0].st.tide=(boards[0].st.tide||0)+[3,5,7][tier-1];
       const tw=$('tmw');tw.classList.remove('boost');void tw.offsetWidth;tw.classList.add('boost');
       break;
     }
@@ -1817,9 +1819,9 @@ function cityTitle(i){return '<div class="leg">Stop '+(i+1)+' of 80 &middot; '+L
 function showStart(i){
   playing=false;over=true;
   levelIdx=i;const Lv=LEVELS[i];
+  if(i===5&&!prog.genevaCh&&!prog.genevaSkip){showCustoms();return;}
   let gift='';
-  if(i===5&&!prog.giftGeneva){prog.giftGeneva=1;prog.items.hammer=Math.min(MAXITEM,prog.items.hammer+2);saveProg();
-    gift='<div class="intro"><div><b>A gift!</b> A Geneva watchmaker presses two little hammers into your hand: "For the ice, monsieur." Tap <b>Hammer</b> during play, then tap a frozen gem to crack it.</div></div>';}
+  if(i===5&&!prog.genevaCh)gift='<div class="intro"><div><b>Swiss Customs</b> still has two hammers waiting for you. <button id="bCust">Try the customs challenge</button></div></div>';
   $('map').hidden=true;
   setScene(cityScene(i),'dim');
   let h=cityTitle(i)+(Lv.ch?'<div class="chal">Special challenge: '+Lv.chTitle+'</div><div class="intro story"><div>'+Lv.story+'</div></div>':'<p class="blurb">'+(Lv.design?'<b>'+Lv.design+'.</b> ':'')+Lv.blurb+'</p>')+goalChips(Lv)+histLine(i)+'<p>'+Lv.time+' seconds on the clock'+(has('watch')?' (+5 Pocket Watch)':'')+'</p>';
@@ -1839,6 +1841,7 @@ function showStart(i){
   h+='<div class="btns"><button class="gold" id="bGo">'+(prog.stars[i]?'Play again':'Start')+'</button>'+(mk?'<button id="bMk">Visit '+MARKET_INFO[Lv.market].title+'</button>':'')+'<button id="bLv">Map</button></div>';
   showPanel(h);
   $('bGo').onclick=()=>{ac();beginLevel(i);};
+  if($('bCust'))$('bCust').onclick=showCustoms;
   if(mk)$('bMk').onclick=()=>showMarket(Lv.market,()=>showStart(i));
   const st0=()=>{const sc=$('panel').scrollTop;showStart(i);$('panel').scrollTop=sc;};
   $('panel').querySelectorAll('[data-tq]').forEach(b=>b.onclick=()=>{
@@ -1899,8 +1902,21 @@ function showMarket(key,back){
   });
 }
 
-function beginLevel(i){
-  levelIdx=i;L=LEVELS[i];
+const CUSTOMS={name:'Geneva',city:5,leg:1,practice:1,time:30,goal:0,colors:6,need:{tide:10},p:["........","........","........","........","........","........","........","........"],bias:{t:1,p:0.42}};
+function showCustoms(){
+  playing=false;over=true;levelIdx=5;
+  $('map').hidden=true;setScene(cityScene(5),'dim');
+  showPanel('<div class="leg">Arriving in Geneva</div><h1>Swiss Customs</h1><div class="chal">Skill challenge</div>'+
+   '<div class="intro story"><div>"Your passport, monsieur." The officer turns your British Passport over and over. "Show me it is genuine. Make the magic work."</div></div>'+
+   '<div class="intro"><img alt="" src="'+passIcon(1)+'"><div><b>How passports work:</b> match <b>blue</b> gems, then match blue <b>again</b> with your very next move. Two in a row wakes your British Passport: <b>Thames Tide</b> adds time to the clock. Keep matching blue and it fires again on every blue match while the streak lasts. Cascades don\'t count, only your own moves.</div></div>'+
+   '<p><b>Your goal:</b> earn <b>10 bonus seconds</b> from Thames Tide before the 30-second clock runs out. The board is extra blue today.</p>'+
+   '<p><b>Reward:</b> the officer will lend you <b>two hammers</b> for the frozen lake ahead.</p>'+
+   '<div class="btns"><button class="gold" id="bCuGo">Show your passport</button><button id="bCuSkip">Skip (no hammers)</button></div>');
+  $('bCuGo').onclick=()=>{ac();beginLevel(5,CUSTOMS);};
+  $('bCuSkip').onclick=()=>{prog.genevaSkip=1;saveProg();showStart(5);};
+}
+function beginLevel(i,Lx){
+  levelIdx=i;L=Lx||LEVELS[i];BIAS=L.bias||null;
   setScene(cityScene(levelIdx),'dim');
   G=makeBoard(L,Math.random);
   if(has('lucky'))G.coinRate=1/12;
@@ -1912,8 +1928,9 @@ function beginLevel(i){
   for(const b of boards)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=b.grid[r][c];if(!t)continue;t.y=r-N-r*0.15;t.fall=true;t.vy=0;}
   nextBoard=null;giftN=0;curB=0;selB=0;resize();
   G.st={fires:0,streak:0,combo:0,specials:0};
-  timeLeft=L.time+(has('watch')?5:0);started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
-  tot=prog.equip.map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id],ch:0,flash:0}));
+  timeLeft=L.time+(has('watch')&&!L.practice?5:0);started=false;chainColor=-1;chainN=0;chainT=0;fever=0;moonT=0;moonM=1;levelCoins=0;G.goldDone=false;
+  tot=(L.practice?['rain']:prog.equip).map(id=>({def:TOTEMS.find(t=>t.id===id),tier:prog.owned[id]||1,ch:0,flash:0}));
+  G.st.tide=0;if(L.practice)G.goldDone=true;
   over=false;playing=true;sel=null;down=null;hint=null;idle=0;quietT=0;moveChecked=false;goalAt=-1;timeUpAt=-1;armed=null;
   parts=[];texts=[];effects=[];tfx=[];
   {const d=obstacleCounts(G).idolDepth;G.idolStart=d===null?7:d;}
@@ -1931,6 +1948,18 @@ function offerDay(){
 function finish(win){
   if(over)return;
   over=true;playing=false;armed=null;
+  if(L.practice){
+    BIAS=null;const p=prog;
+    if(win){sfx.win();const first=!p.genevaCh;p.genevaCh=1;if(first)p.items.hammer=Math.min(MAXITEM,p.items.hammer+2);saveProg();
+      showPanel('<div class="leg">Swiss Customs</div><h1>Passport Approved!</h1><div class="slam">'+stampSVG(5,true)+'</div><p>"Magnifique. Genuine magic." '+(first?'The officer hands you <b>two hammers</b>: "For the ice, monsieur." Tap <b>Hammer</b> during play, then tap a frozen gem to crack it.':'')+'</p><p style="font-size:13px">Remember: two matches of your passport\'s colour in a row, and it keeps firing while the streak lasts.</p><div class="btns"><button class="gold" id="bCuOn">On to Geneva</button></div>');
+      $('bCuOn').onclick=()=>showStart(5);
+    }else{sfx.lose();
+      showPanel('<div class="leg">Swiss Customs</div><h1>Not Quite</h1><p>You earned '+(boards[0].st.tide||0)+' of 10 bonus seconds. Tip: after a blue match, look for another blue match straight away. Each blue match while the streak is alive fires Thames Tide again.</p><div class="btns"><button class="gold" id="bCuAg">Try again</button><button id="bCuSk">Skip to Geneva (no hammers)</button></div>');
+      $('bCuAg').onclick=()=>{ac();beginLevel(5,CUSTOMS);};
+      $('bCuSk').onclick=()=>{prog.genevaSkip=1;saveProg();showStart(5);};
+    }
+    return;
+  }
   let stars=0;const left=Math.ceil(Math.max(0,timeLeft));let bonus=0;const first=!prog.stars[levelIdx];
   recordPlay(levelIdx,win,V().score,win?left:0);
   {const hh=hist[levelIdx];const bc=boards[0]&&boards[0].st?boards[0].st.combo||0:0;if(hh&&bc>(hh.combo||0)){hh.combo=bc;saveHist();}}
@@ -2582,7 +2611,7 @@ function update(dt){
       if(VV.goldLeft<=0&&!boards[0].goldDone){boards[0].goldDone=true;boards[0].score+=500;addTime(8);tagAll(curB);toast('All gold claimed! +500 and +8 sec');}
       const won=levelWon(V(),L);
       if(won){if(goalAt<0)goalAt=G.time;if(G.time-goalAt>0.6)finish(true);}else goalAt=-1;
-      if(!over&&timeLeft<=0){if(timeUpAt<0)timeUpAt=G.time;if(q||G.time-timeUpAt>3){if(levelWon(V(),L))finish(true);else if(prog.extraDay&&!G.usedDay)offerDay();else finish(false);}}
+      if(!over&&timeLeft<=0){if(timeUpAt<0)timeUpAt=G.time;if(q||G.time-timeUpAt>3){if(levelWon(V(),L))finish(true);else if(prog.extraDay&&!G.usedDay&&!L.practice)offerDay();else finish(false);}}
       if(!over&&timeLeft>0){
         boards.forEach((b,i)=>{
           if(b.q){b.qT=(b.qT||0)+dt;if(b.qT>0.35&&!b.mc){b.mc=true;if(!findMoves(b.grid,true).length){toast('No moves - shuffling!');shuffleGrid(b,Math.random);hint=null;}}}
